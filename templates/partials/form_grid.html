@@ -1,0 +1,5 @@
+<div class="row g-3">
+{% for field in form.visible_fields %}
+  {% include 'partials/field.html' with field=field cls=field.widget_type|yesno:'col-md-6,col-md-6' %}
+{% endfor %}
+</div>

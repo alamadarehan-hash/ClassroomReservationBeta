@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Reserve{% endblock %}
+{% block content %}
+<h1 class="page-title">Reservation Request</h1><p class="page-sub">Book an available classroom for your activity.</p>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card-x">
+    <form method="post" id="reserveForm" novalidate data-check-url="{% url 'reservations:check' %}" data-info-url="{% url 'classrooms:info' 0 %}">
+      {% csrf_token %}{% include 'partials/form_errors.html' %}
+      <div class="row g-3">
+        {% include 'partials/field.html' with field=form.classroom %}
+        {% include 'partials/field.html' with field=form.reservation_date cls='col-md-4' %}
+        {% include 'partials/field.html' with field=form.start_time cls='col-6 col-md-4' %}
+        {% include 'partials/field.html' with field=form.end_time cls='col-6 col-md-4' %}
+        {% include 'partials/field.html' with field=form.purpose cls='col-md-8' %}
+        {% include 'partials/field.html' with field=form.participants cls='col-md-4' %}
+        {% include 'partials/field.html' with field=form.additional_notes %}
+      </div>
+      <div id="availability" class="alert d-none mt-3 mb-0"></div>
+      <div class="mt-4 d-flex gap-2"><button class="btn btn-navy px-4">Submit request</button><a href="{% url 'classrooms:browse' %}" class="btn btn-light">Browse rooms</a></div>
+    </form></div></div>
+  <div class="col-lg-5"><div class="card-x" id="preview">
+    <h2 class="h6 fw-bold" id="pvTitle">Select a classroom</h2>
+    <div id="pvEmpty" class="text-muted small">Room details will appear here.</div>
+    <div id="pvBody" class="d-none">
+      <img id="pvImg" class="img-fluid rounded mb-2 d-none" alt="">
+      <div class="small"><div><strong>Type:</strong> <span id="pvType"></span></div><div><strong>Capacity:</strong> <span id="pvCap"></span> persons</div>
+      <div><strong>Facilities:</strong> <span id="pvFac"></span></div><div class="text-muted mt-1" id="pvDesc"></div></div>
+    </div></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const f = document.getElementById('reserveForm'), box = document.getElementById('availability');
+  const el = n => f.querySelector(`[name=${n}]`), $ = id => document.getElementById(id);
+  let timer;
+  async function check() {
+    if (!['classroom', 'reservation_date', 'start_time', 'end_time'].every(n => el(n).value)) { box.classList.add('d-none'); return; }
+    const p = new URLSearchParams({room: el('classroom').value, date: el('reservation_date').value,
+      start: el('start_time').value, end: el('end_time').value, participants: el('participants').value || 1});
+    try {
+      const d = await (await fetch(f.dataset.checkUrl + '?' + p)).json();
+      if (d.available === null) { box.classList.add('d-none'); return; }
+      box.className = 'alert mt-3 mb-0 ' + (d.available ? 'alert-success' : 'alert-warning');
+      box.textContent = d.message;
+    } catch (e) {}
+  }
+  async function loadRoom() {
+    const id = el('classroom').value;
+    if (!id) { $('pvBody').classList.add('d-none'); $('pvEmpty').classList.remove('d-none'); $('pvTitle').textContent = 'Select a classroom'; return; }
+    const d = await (await fetch(f.dataset.infoUrl.replace('/0/', '/' + id + '/'))).json();
+    $('pvTitle').textContent = d.label; $('pvType').textContent = d.type; $('pvCap').textContent = d.capacity;
+    $('pvFac').textContent = d.facilities.join(', ') || '—'; $('pvDesc').textContent = d.description;
+    $('pvImg').classList.toggle('d-none', !d.image); if (d.image) $('pvImg').src = d.image;
+    $('pvEmpty').classList.add('d-none'); $('pvBody').classList.remove('d-none');
+  }
+  f.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(check, 350); });
+  el('classroom').addEventListener('change', loadRoom);
+  loadRoom(); check();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,2 @@
+{% if room.room_image %}<img src="{{ room.room_image.url }}" class="{{ cls }}" alt="Room {{ room.room_number }}" loading="lazy">
+{% else %}<div class="{{ cls }} room-ph"><i class="bi bi-door-open"></i></div>{% endif %}

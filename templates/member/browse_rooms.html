@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Browse Rooms{% endblock %}
+{% block content %}
+<h1 class="page-title">Room Reservation</h1><p class="page-sub">Browse available classrooms and book your preferred room.</p>
+<form method="get" class="card-x mb-3"><div class="row g-2 align-items-end">
+  <div class="col-md-3"><label class="form-label small mb-1">Room number</label><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="e.g. 305"></div>
+  <div class="col-md-3"><label class="form-label small mb-1">Building</label><select name="building" class="form-select form-select-sm"><option value="">All</option>{% for b in buildings %}<option {% if f.building == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label small mb-1">Room type</label><select name="type" class="form-select form-select-sm"><option value="">All</option>{% for v,l in types %}<option value="{{ v }}" {% if f.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label small mb-1">Min. capacity</label><input type="number" min="1" name="capacity" value="{{ f.capacity }}" class="form-control form-control-sm"></div>
+  <div class="col-md-3"><label class="form-label small mb-1">Free on date</label><input type="date" name="date" value="{{ f.date }}" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">From</label><input type="time" name="from" value="{{ f.from }}" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">To</label><input type="time" name="to" value="{{ f.to }}" class="form-control form-control-sm"></div>
+  <div class="col-md-5 d-flex flex-wrap gap-2 small">{% for fac in facilities %}<label class="form-check-label"><input type="checkbox" class="form-check-input" name="facility" value="{{ fac.pk }}" {% if fac.pk in selected %}checked{% endif %}> {{ fac.name }}</label>{% endfor %}</div>
+  <div class="col-12 text-end"><a href="{% url 'classrooms:browse' %}" class="btn btn-light btn-sm">Reset</a> <button class="btn btn-navy btn-sm">Apply filters</button></div>
+</div></form>
+<div class="row g-3 row-cols-1 row-cols-sm-2 row-cols-xl-4">
+{% for room in page %}
+  <div class="col"><div class="room-card">
+    {% include 'partials/room_thumb.html' with room=room cls='room-img' %}
+    <div class="body text-center">
+      <h2 class="h6 fw-bold mb-0">Room {{ room.room_number }}</h2><div class="tiny text-muted">{{ room.building }} · {{ room.get_room_type_display }}</div>
+      <div class="tiny text-muted mt-1"><strong>Capacity: {{ room.capacity }} persons</strong><br>{{ room.facilities.all|join:", " }}</div>
+      <div class="mt-2"><span class="status status-{{ room.status }}">{{ room.get_status_display }}</span></div>
+      <a href="{% url 'reservations:reserve' %}?room={{ room.pk }}" class="btn btn-navy btn-sm mt-auto align-self-center px-4">Reserve now</a>
+    </div></div></div>
+{% empty %}<div class="col-12"><div class="card-x text-center text-muted py-5"><i class="bi bi-search fs-1"></i><p class="mb-0">No rooms match your filters.</p></div></div>
+{% endfor %}
+</div>{% include 'partials/pagination.html' %}
+{% endblock %}

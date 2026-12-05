@@ -1,0 +1,16 @@
+from django.urls import path
+from . import views
+
+app_name = 'reservations'
+urlpatterns = [
+    path('reserve/', views.reserve, name='reserve'),
+    path('mine/', views.my_reservations, name='mine'),
+    path('mine/<int:pk>/cancel/', views.cancel, name='cancel'),
+    path('check/', views.check_availability, name='check'),
+    path('manage/', views.manage, name='manage'),
+    path('manage/export/', views.export_csv, name='export'),
+    path('manage/<int:pk>/approve/', views.approve, name='approve'),
+    path('manage/<int:pk>/reject/', views.reject, name='reject'),
+    path('manage/<int:pk>/edit/', views.edit, name='edit'),
+    path('manage/<int:pk>/delete/', views.delete, name='delete'),
+]

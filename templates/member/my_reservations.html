@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}My Reservations{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-end"><div><h1 class="page-title">My Reservations</h1><p class="page-sub">Track the status of your reservation requests.</p></div>
+  <a href="{% url 'reservations:reserve' %}" class="btn btn-navy btn-sm mb-3"><i class="bi bi-plus-lg"></i> New</a></div>
+<div class="card-x">
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="Search ID, room or purpose"></div>
+    <div class="col-6 col-md-2"><select name="status" class="form-select form-select-sm"><option value="">All statuses</option>{% for v,l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><input type="date" name="from" value="{{ f.from }}" class="form-control form-control-sm" title="From date"></div>
+    <div class="col-6 col-md-2"><input type="date" name="to" value="{{ f.to }}" class="form-control form-control-sm" title="To date"></div>
+    <div class="col-6 col-md-2 d-flex gap-2"><button class="btn btn-navy btn-sm">Filter</button><a href="{% url 'reservations:mine' %}" class="btn btn-light btn-sm">Reset</a></div>
+  </form>
+  <div class="table-responsive"><table class="table app-table">
+    <thead><tr><th>ID</th><th>Room</th><th>Building</th><th>Purpose</th><th>Date</th><th>Start</th><th>End</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>{% for r in page %}<tr>
+      <td>#{{ r.pk }}</td><td class="fw-semibold">{{ r.classroom.room_number }}</td><td>{{ r.classroom.building }}</td><td>{{ r.purpose|truncatechars:30 }}</td>
+      <td>{{ r.reservation_date|date:"M d, Y" }}</td><td>{{ r.start_time|time:"h:i A" }}</td><td>{{ r.end_time|time:"h:i A" }}</td>
+      <td>{% include 'partials/status.html' %}</td>
+      <td class="text-nowrap"><button class="btn btn-outline-primary btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#view{{ r.pk }}">View</button>
+        {% if r.can_cancel %}<button class="btn btn-outline-danger btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'reservations:cancel' r.pk %}"
+          data-title="Cancel reservation" data-message="Cancel your reservation #{{ r.pk }} for Room {{ r.classroom.room_number }} on {{ r.reservation_date|date:'M d, Y' }}?" data-ok="Yes, cancel it">Cancel</button>{% endif %}</td>
+    </tr>{% include 'partials/reservation_modal.html' %}
+    {% empty %}<tr><td colspan="9" class="text-center text-muted py-5"><i class="bi bi-calendar-x fs-1 d-block"></i>No reservations found.</td></tr>{% endfor %}</tbody>
+  </table></div>{% include 'partials/pagination.html' %}
+</div>
+{% endblock %}

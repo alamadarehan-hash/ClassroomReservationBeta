@@ -1,0 +1,4 @@
+{% extends 'authentication/simple_base.html' %}
+{% block heading %}Access denied{% endblock %}
+{% block body %}<p class="text-center text-muted">You do not have permission to view this page.</p>
+<a href="{% url 'dashboard:home' %}" class="btn btn-navy w-100">Go to my dashboard</a>{% endblock %}

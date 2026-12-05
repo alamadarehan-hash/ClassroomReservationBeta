@@ -1,0 +1,15 @@
+<div class="modal fade" id="view{{ r.pk }}" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">Reservation #{{ r.pk }}</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><dl class="row mb-0 small">
+    <dt class="col-4">Status</dt><dd class="col-8">{% include 'partials/status.html' %}</dd>
+    {% if show_user %}<dt class="col-4">Requested by</dt><dd class="col-8">{{ r.user.display_name }} ({{ r.user.get_role_display }})</dd>{% endif %}
+    <dt class="col-4">Room</dt><dd class="col-8">Room {{ r.classroom.room_number }}, {{ r.classroom.building }}</dd>
+    <dt class="col-4">Date</dt><dd class="col-8">{{ r.reservation_date|date:"M d, Y" }}</dd>
+    <dt class="col-4">Time</dt><dd class="col-8">{{ r.start_time|time:"h:i A" }} – {{ r.end_time|time:"h:i A" }}</dd>
+    <dt class="col-4">Purpose</dt><dd class="col-8">{{ r.purpose }}</dd>
+    <dt class="col-4">Participants</dt><dd class="col-8">{{ r.participants }}</dd>
+    <dt class="col-4">Notes</dt><dd class="col-8">{{ r.additional_notes|default:"—" }}</dd>
+    {% if r.rejection_reason %}<dt class="col-4 text-danger">Rejection reason</dt><dd class="col-8">{{ r.rejection_reason }}</dd>{% endif %}
+    {% if r.reviewed_by %}<dt class="col-4">Reviewed by</dt><dd class="col-8">{{ r.reviewed_by.display_name }} · {{ r.reviewed_at|date:"M d, Y h:i A" }}</dd>{% endif %}
+    <dt class="col-4">Submitted</dt><dd class="col-8">{{ r.created_at|date:"M d, Y h:i A" }}</dd>
+  </dl></div></div></div></div>

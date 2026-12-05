@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Room Management{% endblock %}
+{% block content %}
+<h1 class="page-title">Room Management</h1><p class="page-sub">Add, edit and monitor every classroom and learning space.</p>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card-x"><div class="fs-2 fw-bold">{{ stats.total }}</div><div class="small text-muted">Total Rooms</div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x"><div class="fs-2 fw-bold">{{ stats.available }}</div><div class="small text-muted">Available Rooms</div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x"><div class="fs-2 fw-bold">{{ stats.occupied }}</div><div class="small text-muted">Occupied right now</div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x"><div class="fs-2 fw-bold">{{ stats.maintenance }}</div><div class="small text-muted">Under Maintenance</div></div></div>
+</div>
+<div class="card-x">
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-md-3"><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="Search room number or building"></div>
+    <div class="col-6 col-md-2"><select name="building" class="form-select form-select-sm"><option value="">All Buildings</option>{% for b in buildings %}<option {% if f.building == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><select name="type" class="form-select form-select-sm"><option value="">All Types</option>{% for v,l in types %}<option value="{{ v }}" {% if f.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><select name="status" class="form-select form-select-sm"><option value="">All Status</option>{% for v,l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 d-flex gap-2 justify-content-md-end"><button class="btn btn-light btn-sm">Filter</button><a href="{% url 'classrooms:add' %}" class="btn btn-navy btn-sm"><i class="bi bi-plus-lg"></i> Add Room</a></div>
+  </form>
+  <div class="table-responsive"><table class="table app-table align-middle">
+    <thead><tr><th>Room ID</th><th>Room</th><th>Building</th><th>Type</th><th>Capacity</th><th>Facilities</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>{% for r in page %}<tr>
+      <td>{{ r.pk }}</td><td class="fw-semibold">Room {{ r.room_number }}</td><td>{{ r.building }}</td><td>{{ r.get_room_type_display }}</td><td>{{ r.capacity }}</td>
+      <td class="small">{{ r.facilities.all|join:", "|default:"—" }}</td>
+      <td><span class="status status-{{ r.status }}">{{ r.get_status_display }}</span></td>
+      <td class="text-nowrap"><a href="{% url 'classrooms:edit' r.pk %}" class="btn btn-navy btn-sm">Edit</a>
+        <button class="btn btn-outline-danger btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'classrooms:delete' r.pk %}"
+          data-title="Delete room" data-message="Delete Room {{ r.room_number }} ({{ r.building }})? Rooms with reservation history cannot be deleted." data-ok="Delete">Delete</button></td>
+    </tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No rooms found.</td></tr>{% endfor %}</tbody>
+  </table></div>{% include 'partials/pagination.html' %}
+</div>
+{% endblock %}

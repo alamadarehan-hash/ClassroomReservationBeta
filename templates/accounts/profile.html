@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<h1 class="page-title">My Profile</h1><p class="page-sub">View and update your personal information.</p>
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card-x text-center">
+    {% if request.user.profile_picture %}<img src="{{ request.user.profile_picture.url }}" class="rounded-circle mb-3" style="width:120px;height:120px;object-fit:cover" alt="">
+    {% else %}<span class="avatar mx-auto mb-3" style="width:120px;height:120px;font-size:3rem">{{ request.user.display_name|slice:":1"|upper }}</span>{% endif %}
+    <h2 class="h5 mb-0">{{ request.user.display_name }}</h2><div class="text-muted small mb-2">@{{ request.user.username }}</div>
+    <div class="d-flex justify-content-center gap-2 mb-3"><span class="status status-completed">{{ request.user.get_role_display }}</span>
+      <span class="status {% if request.user.is_active %}status-active">Active{% else %}status-inactive">Inactive{% endif %}</span></div>
+    <a href="{% url 'password_change' %}" class="btn btn-navy btn-sm"><i class="bi bi-key me-1"></i>Change Password</a>
+  </div></div>
+  <div class="col-lg-8"><div class="card-x">
+    <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}{% include 'partials/form_errors.html' %}
+      {% include 'partials/form_grid.html' %}
+      <p class="small text-muted mt-3 mb-2">Email, ID and department are managed by an administrator. Role and account status can also only be changed by an administrator.</p>
+      <button class="btn btn-navy">Save changes</button>
+    </form></div></div>
+</div>
+{% endblock %}

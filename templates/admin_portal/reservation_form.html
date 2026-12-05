@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Edit reservation{% endblock %}
+{% block content %}
+<h1 class="page-title">Edit Reservation #{{ res.pk }}</h1><p class="page-sub">Requested by {{ res.user.display_name }}. Availability is re-validated on save.</p>
+<div class="card-x"><form method="post" novalidate>{% csrf_token %}{% include 'partials/form_errors.html' %}
+  <div class="row g-3">
+    {% include 'partials/field.html' with field=form.classroom cls='col-md-6' %}
+    {% include 'partials/field.html' with field=form.status cls='col-md-6' %}
+    {% include 'partials/field.html' with field=form.reservation_date cls='col-md-4' %}
+    {% include 'partials/field.html' with field=form.start_time cls='col-md-4' %}
+    {% include 'partials/field.html' with field=form.end_time cls='col-md-4' %}
+    {% include 'partials/field.html' with field=form.purpose cls='col-md-8' %}
+    {% include 'partials/field.html' with field=form.participants cls='col-md-4' %}
+    {% include 'partials/field.html' with field=form.additional_notes %}
+    {% include 'partials/field.html' with field=form.rejection_reason %}
+  </div>
+  <div class="mt-4 d-flex gap-2"><button class="btn btn-navy">Save changes</button><a href="{% url 'reservations:manage' %}" class="btn btn-light">Cancel</a></div>
+</form></div>{% endblock %}

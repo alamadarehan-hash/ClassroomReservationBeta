@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-end mb-2"><div><h1 class="page-title">Notifications</h1><p class="page-sub mb-0">Updates about your reservations.</p></div>
+  <form method="post" action="{% url 'notifications:read_all' %}">{% csrf_token %}<button class="btn btn-navy btn-sm">Mark all as read</button></form></div>
+<div class="card-x p-0">
+  {% for n in page %}<div class="notif-item {% if not n.is_read %}unread{% endif %}" {% if not n.is_read %}data-read-url="{% url 'notifications:read' n.pk %}"{% endif %}>
+    <div class="fw-semibold">{{ n.title }} {% if not n.is_read %}<span class="badge bg-primary ms-1">New</span>{% endif %}</div><div class="small">{{ n.message }}</div><div class="tiny text-muted">{{ n.created_at|date:"M d, Y h:i A" }}</div></div>
+  {% empty %}<div class="text-center text-muted py-5"><i class="bi bi-bell-slash fs-1"></i><p>You have no notifications.</p></div>{% endfor %}
+</div>{% include 'partials/pagination.html' %}
+{% endblock %}

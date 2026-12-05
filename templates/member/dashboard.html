@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1 class="page-title">Welcome, {{ request.user.first_name|default:request.user.username }}!</h1>
+<p class="page-sub">Here's what's happening with your classroom reservations.</p>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card-x stat"><span class="ico ico-blue"><i class="bi bi-calendar3"></i></span><div><div class="num">{{ total }}</div><div class="lbl">My Reservations</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><span class="ico ico-green"><i class="bi bi-check-circle"></i></span><div><div class="num">{{ upcoming_count }}</div><div class="lbl">Upcoming</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><span class="ico ico-orange"><i class="bi bi-clock"></i></span><div><div class="num">{{ ongoing }}</div><div class="lbl">Ongoing</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><span class="ico ico-purple"><i class="bi bi-x-circle"></i></span><div><div class="num">{{ cancelled }}</div><div class="lbl">Cancelled</div></div></div></div>
+</div>
+<div class="card-x d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <strong>Quick Actions</strong>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-navy btn-sm" href="{% url 'classrooms:browse' %}">Check Vacant Rooms</a>
+    <a class="btn btn-green btn-sm" href="{% url 'reservations:reserve' %}">Reserve Classroom</a>
+    <a class="btn btn-red btn-sm" href="{% url 'profile' %}">Visit Profile</a>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card-x">
+    <h2 class="h6 fw-bold mb-2"><i class="bi bi-calendar3 me-1"></i>Upcoming Reservation</h2>
+    {% for r in upcoming %}
+    <div class="upcoming-item">
+      {% include 'partials/room_thumb.html' with room=r.classroom cls='thumb' %}
+      <div class="flex-grow-1"><div class="fw-bold">Room {{ r.classroom.room_number }}</div>
+        <div class="tiny text-muted">{{ r.classroom.building }} · {{ r.reservation_date|date:"M d, Y" }} · {{ r.start_time|time:"g:i A" }} – {{ r.end_time|time:"g:i A" }}</div>
+        <div class="tiny text-muted">{{ r.purpose }}</div></div>
+      {% include 'partials/status.html' %}
+    </div>
+    {% empty %}<div class="text-center text-muted py-5"><i class="bi bi-calendar-x fs-1"></i><p class="mb-2">No upcoming reservations.</p><a href="{% url 'reservations:reserve' %}" class="btn btn-navy btn-sm">Reserve a room</a></div>{% endfor %}
+  </div></div>
+  <div class="col-lg-5"><div class="card-x">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <strong id="calTitle"></strong>
+      <div><button class="btn btn-light btn-sm rounded-circle" id="calPrev" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+      <button class="btn btn-light btn-sm rounded-circle" id="calNext" aria-label="Next month"><i class="bi bi-chevron-right"></i></button></div>
+    </div>
+    <div class="cal-grid mb-1">{% for d in "SuMoTuWeThFrSa"|make_list|slice:":1" %}{% endfor %}<div class="cal-head">Su</div><div class="cal-head">Mo</div><div class="cal-head">Tu</div><div class="cal-head">We</div><div class="cal-head">Th</div><div class="cal-head">Fr</div><div class="cal-head">Sa</div></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="d-flex flex-wrap gap-3 tiny text-muted mt-3">
+      <span><span class="dot approved"></span> Approved</span><span><span class="dot pending"></span> Pending</span><span><span class="dot cancelled"></span> Cancelled</span><span><span class="dot rejected"></span> Rejected</span><span><span class="dot completed"></span> Completed</span></div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  let cur = new Date(); cur.setDate(1);
+  const grid = document.getElementById('calGrid'), title = document.getElementById('calTitle');
+  const pad = n => String(n).padStart(2, '0');
+  async function render() {
+    const y = cur.getFullYear(), m = cur.getMonth();
+    title.textContent = cur.toLocaleString('en', {month: 'long', year: 'numeric'});
+    let data = {};
+    try { data = await (await fetch(`{% url 'dashboard:calendar' %}?year=${y}&month=${m + 1}`)).json(); } catch (e) {}
+    const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), t = new Date();
+    let html = '<div></div>'.repeat(first);
+    for (let d = 1; d <= days; d++) {
+      const ev = data[`${y}-${pad(m + 1)}-${pad(d)}`] || [];
+      const dots = [...new Set(ev.map(e => e.status))].map(s => `<span class="dot ${s}"></span>`).join('');
+      const isToday = t.getFullYear() === y && t.getMonth() === m && t.getDate() === d;
+      html += `<div class="cal-day ${isToday ? 'today' : ''}" title="${ev.map(e => e.label).join('\n')}">${d}<span class="dots">${dots}</span></div>`;
+    }
+    grid.innerHTML = html;
+  }
+  document.getElementById('calPrev').onclick = () => { cur.setMonth(cur.getMonth() - 1); render(); };
+  document.getElementById('calNext').onclick = () => { cur.setMonth(cur.getMonth() + 1); render(); };
+  render();
+})();
+</script>
+{% endblock %}
