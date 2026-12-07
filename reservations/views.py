@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
 from django.views.decorators.http import require_POST
@@ -17,7 +18,8 @@ from notifications.services import log_activity, notify
 from . import services
 from .forms import AdminReservationForm, ReservationForm
 from .models import Reservation
-from .receipts import build_receipt_pdf, receipt_filename, receipt_number
+from .receipts import (build_receipt_pdf, check_receipt, qr_svg_uri, read_token, receipt_filename,
+                       receipt_number, verify_token)
 
 S = Reservation.Status
 
@@ -77,18 +79,47 @@ def _receipt_reservation(request, pk):
     return res
 
 
+def _verify_url(request, res):
+    return request.build_absolute_uri(reverse('reservations:verify', args=[verify_token(res)]))
+
+
 @role_required('student', 'faculty', 'admin')
 def receipt(request, pk):
     res = _receipt_reservation(request, pk)
-    return render(request, 'member/receipt.html', {'r': res, 'receipt_no': receipt_number(res)})
+    url = _verify_url(request, res)
+    return render(request, 'member/receipt.html', {
+        'r': res, 'receipt_no': receipt_number(res), 'qr': qr_svg_uri(url), 'verify_url': url})
 
 
 @role_required('student', 'faculty', 'admin')
 def receipt_pdf(request, pk):
     res = _receipt_reservation(request, pk)
-    response = HttpResponse(build_receipt_pdf(res), content_type='application/pdf')
+    response = HttpResponse(build_receipt_pdf(res, _verify_url(request, res)), content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{receipt_filename(res)}"'
     return response
+
+
+@role_required('student', 'faculty', 'admin')
+def scan(request):
+    """Camera / image / pasted-link scanner. Everything it reads is sent on to the verify page."""
+    return render(request, 'member/qr_scan.html')
+
+
+@role_required('student', 'faculty', 'admin')
+def verify(request, token):
+    """Check a receipt QR against the live reservation. Open to any signed-in user; details are limited."""
+    res_id = read_token(token)
+    res = (Reservation.objects.select_related('user', 'classroom__building', 'reviewed_by')
+           .filter(pk=res_id).first()) if res_id else None
+    if not res:
+        return render(request, 'member/verify_receipt.html', {
+            'found': False, 'ok': False, 'headline': 'Not a valid receipt',
+            'detail': 'This code was not issued by this system, or it was altered.'})
+    ok, headline, detail, timing = check_receipt(res)
+    is_owner = res.user_id == request.user.pk
+    return render(request, 'member/verify_receipt.html', {
+        'found': True, 'r': res, 'ok': ok, 'headline': headline, 'detail': detail, 'timing': timing,
+        'receipt_no': receipt_number(res), 'full': is_owner or request.user.is_admin_role, 'is_owner': is_owner})
 
 
 @member_required

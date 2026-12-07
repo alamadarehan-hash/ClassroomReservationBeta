@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Verify receipt{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+  <div><h1 class="page-title">Receipt check</h1><p class="page-sub">Result of scanning a reservation QR code.</p></div>
+  <a href="{% url 'reservations:scan' %}" class="btn btn-navy btn-sm mb-3"><i class="bi bi-qr-code-scan"></i> Scan another</a>
+</div>
+<div class="card-x" style="max-width:760px">
+  <div class="d-flex align-items-center gap-3 p-3 rounded-3 mb-3 {% if ok %}bg-success-subtle{% else %}bg-danger-subtle{% endif %}">
+    <i class="bi {% if ok %}bi-patch-check-fill text-success{% else %}bi-x-octagon-fill text-danger{% endif %}" style="font-size:2.4rem"></i>
+    <div>
+      <div class="h5 fw-bold mb-0 {% if ok %}text-success{% else %}text-danger{% endif %}">{{ headline }}</div>
+      <div class="small">{{ detail }}</div>
+    </div>
+    {% if ok and timing %}<span class="ms-auto badge rounded-pill text-bg-{% if timing == 'Happening now' %}success{% elif timing == 'Upcoming' %}primary{% else %}secondary{% endif %}">{{ timing }}</span>{% endif %}
+  </div>
+
+  {% if found %}
+  <dl class="row small mb-0">
+    <dt class="col-sm-4 text-muted fw-normal">Receipt no.</dt><dd class="col-sm-8 fw-semibold">{{ receipt_no }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Reservation ID</dt><dd class="col-sm-8 fw-semibold">#{{ r.pk }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Status</dt><dd class="col-sm-8">{% include 'partials/status.html' %}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Room</dt><dd class="col-sm-8 fw-semibold">Room {{ r.classroom.room_number }}, {{ r.classroom.building }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Date</dt><dd class="col-sm-8 fw-semibold">{{ r.reservation_date|date:"l, F d, Y" }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Time</dt><dd class="col-sm-8 fw-semibold">{{ r.start_time|time:"h:i A" }} – {{ r.end_time|time:"h:i A" }}</dd>
+    {% if full %}
+    <dt class="col-sm-4 text-muted fw-normal">Reserved by</dt><dd class="col-sm-8 fw-semibold">{{ r.user.display_name }} ({{ r.user.get_role_display }})</dd>
+    {% if r.user.student_or_employee_id %}<dt class="col-sm-4 text-muted fw-normal">Student / Employee ID</dt><dd class="col-sm-8 fw-semibold">{{ r.user.student_or_employee_id }}</dd>{% endif %}
+    <dt class="col-sm-4 text-muted fw-normal">Purpose</dt><dd class="col-sm-8 fw-semibold">{{ r.purpose }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Participants</dt><dd class="col-sm-8 fw-semibold">{{ r.participants }}</dd>
+    {% if r.reviewed_by %}<dt class="col-sm-4 text-muted fw-normal">Approved by</dt><dd class="col-sm-8 fw-semibold">{{ r.reviewed_by.display_name }} · {{ r.reviewed_at|date:"M d, Y, h:i A" }}</dd>{% endif %}
+    {% endif %}
+  </dl>
+  {% if not full %}<p class="tiny text-muted mt-3 mb-0">Who reserved the room and why is only shown to the reservation owner and administrators.</p>{% endif %}
+  {% if ok and is_owner %}<a href="{% url 'reservations:receipt' r.pk %}" class="btn btn-outline-primary btn-sm btn-pill mt-3"><i class="bi bi-qr-code"></i> Back to my QR receipt</a>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

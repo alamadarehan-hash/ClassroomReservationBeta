@@ -18,7 +18,7 @@
       <td>{{ r.reservation_date|date:"M d, Y" }}</td><td>{{ r.start_time|time:"h:i A" }}</td><td>{{ r.end_time|time:"h:i A" }}</td>
       <td>{% include 'partials/status.html' %}</td>
       <td class="text-nowrap"><button class="btn btn-outline-primary btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#view{{ r.pk }}">View</button>
-        {% if r.has_receipt %}<a href="{% url 'reservations:receipt' r.pk %}" class="btn btn-outline-success btn-sm btn-pill" title="View and download receipt"><i class="bi bi-receipt"></i> Receipt</a>{% endif %}
+        {% if r.has_receipt %}<a href="{% url 'reservations:receipt' r.pk %}" class="btn btn-outline-success btn-sm btn-pill" title="View receipt with QR code"><i class="bi bi-qr-code"></i> QR Receipt</a>{% endif %}
         {% if r.can_cancel %}<button class="btn btn-outline-danger btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'reservations:cancel' r.pk %}"
           data-title="Cancel reservation" data-message="Cancel your reservation #{{ r.pk }} for Room {{ r.classroom.room_number }} on {{ r.reservation_date|date:'M d, Y' }}?" data-ok="Yes, cancel it">Cancel</button>{% endif %}</td>
     </tr>{% include 'partials/reservation_modal.html' %}

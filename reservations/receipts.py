@@ -1,14 +1,17 @@
 """Reservation receipts. Built on demand from the Reservation row, so nothing extra is stored."""
+from datetime import datetime
 from io import BytesIO
 from xml.sax.saxutils import escape
 
+import segno
+from django.core import signing
 from django.utils import timezone
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import HRFlowable, Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 NAVY = colors.HexColor('#123B70')
 MUTED = colors.HexColor('#6b7a90')
@@ -30,12 +33,56 @@ def receipt_filename(res):
     return f'{receipt_number(res)}.pdf'
 
 
+# ---------- QR verification ----------
+# The QR code holds a link containing a *signed* token (reservation id + signature made with SECRET_KEY).
+# A receipt cannot be forged or edited to point at another reservation, and the page the link opens
+# always reads the live reservation, so a cancelled booking stops verifying immediately.
+TOKEN_SALT = 'reservation-receipt'
+
+
+def verify_token(res):
+    return signing.dumps(res.pk, salt=TOKEN_SALT)
+
+
+def read_token(token):
+    """Return the reservation id inside a token, or None if it was altered or is not ours."""
+    try:
+        return int(signing.loads(token, salt=TOKEN_SALT))
+    except (signing.BadSignature, ValueError, TypeError):
+        return None
+
+
+def qr_svg_uri(url):
+    return segno.make(url, error='m').svg_data_uri(scale=5, border=2)
+
+
+def qr_png_bytes(url):
+    buf = BytesIO()
+    segno.make(url, error='m').save(buf, kind='png', scale=8, border=2)
+    return buf.getvalue()
+
+
+def check_receipt(res):
+    """Decide whether a receipt is genuine right now. Returns (ok, headline, detail, timing)."""
+    if res.status in ('approved', 'completed'):
+        now = timezone.localtime()
+        end_dt = timezone.make_aware(datetime.combine(res.reservation_date, res.end_time))
+        timing = 'Upcoming' if now < res.start_dt else ('Happening now' if now <= end_dt else 'Finished')
+        return True, 'Valid receipt', 'This reservation is approved and recorded in the system.', timing
+    why = {
+        'pending': 'This reservation is still waiting for approval, so it has no valid receipt yet.',
+        'rejected': 'This reservation was rejected.',
+        'cancelled': 'This reservation was cancelled.',
+    }.get(res.status, 'This reservation is not active.')
+    return False, 'Not valid', why, ''
+
+
 def _p(text, style):
     return Paragraph(escape(str(text)).replace('\n', '<br/>'), style)
 
 
-def build_receipt_pdf(res):
-    """Return the receipt for `res` as PDF bytes."""
+def build_receipt_pdf(res, verify_url=None):
+    """Return the receipt for `res` as PDF bytes. With `verify_url`, a QR code for it is printed on the page."""
     base = getSampleStyleSheet()['Normal']
     body = ParagraphStyle('body', parent=base, fontName='Helvetica', fontSize=10, leading=14)
     label = ParagraphStyle('label', parent=body, textColor=MUTED, fontSize=9)
@@ -52,7 +99,7 @@ def build_receipt_pdf(res):
 
     buf = BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
-                            topMargin=18 * mm, bottomMargin=18 * mm,
+                            topMargin=14 * mm, bottomMargin=14 * mm,
                             title=f'Reservation receipt {receipt_number(res)}',
                             author='Classroom and Learning Space Reservation System')
     width = A4[0] - 40 * mm - 12          # minus the frame's default 6pt padding on each side
@@ -76,16 +123,16 @@ def build_receipt_pdf(res):
                                 ('LEFTPADDING', (0, 0), (-1, -1), 10), ('RIGHTPADDING', (0, 0), (-1, -1), 10),
                                 ('TOPPADDING', (0, 0), (0, 0), 8), ('BOTTOMPADDING', (0, 1), (0, 1), 8),
                                 ('TOPPADDING', (0, 1), (0, 1), 0), ('BOTTOMPADDING', (0, 0), (0, 0), 2)]))
-    story += [banner, Spacer(1, 14)]
+    story += [banner, Spacer(1, 10)]
 
     def section(heading, rows):
         data = [[_p(k, label), _p(v, value)] for k, v in rows if v not in (None, '')]
         t = Table(data, colWidths=[width * 0.30, width * 0.70])
         t.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LINEBELOW', (0, 0), (-1, -2), 0.4, LINE),
-                               ('LEFTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 5),
-                               ('BOTTOMPADDING', (0, 0), (-1, -1), 5)]))
+                               ('LEFTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 4),
+                               ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]))
         return [_p(heading, ParagraphStyle('h', parent=body, fontName='Helvetica-Bold', fontSize=11, textColor=NAVY,
-                                           spaceAfter=4)), t, Spacer(1, 14)]
+                                           spaceAfter=3)), t, Spacer(1, 10)]
 
     story += section('Reserved by', [
         ('Name', user.display_name),
@@ -111,6 +158,21 @@ def build_receipt_pdf(res):
             ('Approved by', res.reviewed_by.display_name),
             ('Approved on', f'{issued:%b %d, %Y, %I:%M %p}'),
         ])
+
+    if verify_url:
+        url_style = ParagraphStyle('url', parent=small, fontSize=6.5, leading=8, wordWrap='CJK')
+        qr_block = Table([[
+            Image(BytesIO(qr_png_bytes(verify_url)), width=30 * mm, height=30 * mm),
+            [_p('Scan to verify this receipt', value), Spacer(1, 2),
+             _p('Open Scan QR in the reservation system, or scan with a phone camera, to confirm that this '
+                'receipt is genuine and the reservation is still approved.', small), Spacer(1, 3),
+             _p(verify_url, url_style)],
+        ]], colWidths=[34 * mm, width - 34 * mm])
+        qr_block.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LEFTPADDING', (0, 0), (-1, -1), 0),
+                                      ('BOX', (0, 0), (-1, -1), 0.6, LINE), ('BACKGROUND', (0, 0), (-1, -1), SOFT),
+                                      ('LEFTPADDING', (0, 0), (0, 0), 6), ('TOPPADDING', (0, 0), (-1, -1), 6),
+                                      ('BOTTOMPADDING', (0, 0), (-1, -1), 6)]))
+        story += [qr_block, Spacer(1, 12)]
 
     story += [HRFlowable(width='100%', thickness=0.5, color=LINE), Spacer(1, 6),
               _p('Keep this receipt as proof of your reservation.' if res.status == 'completed' else

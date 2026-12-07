@@ -13,5 +13,5 @@
     {% if r.reviewed_by %}<dt class="col-4">Reviewed by</dt><dd class="col-8">{{ r.reviewed_by.display_name }} · {{ r.reviewed_at|date:"M d, Y h:i A" }}</dd>{% endif %}
     <dt class="col-4">Submitted</dt><dd class="col-8">{{ r.created_at|date:"M d, Y h:i A" }}</dd>
   </dl></div>
-  {% if r.has_receipt %}<div class="modal-footer"><a href="{% url 'reservations:receipt' r.pk %}" class="btn btn-navy btn-sm"><i class="bi bi-receipt"></i> View receipt</a></div>{% endif %}
+  {% if r.has_receipt %}<div class="modal-footer"><a href="{% url 'reservations:receipt' r.pk %}" class="btn btn-navy btn-sm"><i class="bi bi-qr-code"></i> View QR receipt</a></div>{% endif %}
   </div></div></div>

@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Scan QR{% endblock %}
+{% block content %}
+<h1 class="page-title">Scan QR</h1>
+<p class="page-sub">Scan a reservation receipt to check that it is legit. You can use your camera, a photo of the code, or the pasted link.</p>
+<div class="row g-3" style="max-width:900px">
+  <div class="col-md-7">
+    <div class="card-x">
+      <div id="reader" class="rounded-3 overflow-hidden bg-light" style="min-height:260px"></div>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" id="startBtn" class="btn btn-navy btn-sm" data-no-loading="1"><i class="bi bi-camera-video"></i> Start camera</button>
+        <button type="button" id="stopBtn" class="btn btn-light btn-sm d-none" data-no-loading="1">Stop</button>
+        <label class="btn btn-outline-primary btn-sm btn-pill mb-0"><i class="bi bi-image"></i> Scan from a photo
+          <input type="file" id="fileIn" accept="image/*" hidden></label>
+      </div>
+      <div id="msg" class="small mt-3" role="status"></div>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="card-x">
+      <h2 class="h6 fw-bold text-navy">Paste link or code</h2>
+      <p class="small text-muted">Use this if the camera is not available.</p>
+      <div class="input-group input-group-sm">
+        <input type="text" id="pasteIn" class="form-control" placeholder="Paste the verification link">
+        <button type="button" id="pasteBtn" class="btn btn-navy" data-no-loading="1">Check</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(() => {
+  const tpl = "{% url 'reservations:verify' 'TOKEN' %}";
+  const msg = (t, bad) => { const m = document.getElementById('msg'); m.textContent = t; m.className = 'small mt-3 ' + (bad ? 'text-danger' : 'text-muted'); };
+  // Only the token is taken from what was scanned, and we always open OUR own verify page,
+  // so a QR code pointing at some other website can never send the user elsewhere.
+  function go(text) {
+    text = (text || '').trim();
+    const m = text.match(/\/verify\/([^\/?#\s]+)/);
+    const token = m ? m[1] : (/^[A-Za-z0-9_\-:]{10,}$/.test(text) ? text : null);
+    if (!token) { msg('That is not a reservation receipt from this system.', true); return false; }
+    window.location.href = tpl.replace('TOKEN', token);
+    return true;
+  }
+  const reader = new Html5Qrcode('reader');
+  const startBtn = document.getElementById('startBtn'), stopBtn = document.getElementById('stopBtn');
+  let running = false;
+  const stop = () => running ? reader.stop().then(() => { running = false; startBtn.classList.remove('d-none'); stopBtn.classList.add('d-none'); }).catch(() => {}) : Promise.resolve();
+  startBtn.onclick = () => {
+    msg('Starting camera…');
+    reader.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } },
+      text => { if (go(text)) stop(); }, () => {})
+      .then(() => { running = true; startBtn.classList.add('d-none'); stopBtn.classList.remove('d-none'); msg('Point the camera at the QR code.'); })
+      .catch(() => msg('The camera could not be opened. Allow camera access (this needs https:// or localhost), or scan from a photo instead.', true));
+  };
+  stopBtn.onclick = () => { stop(); msg(''); };
+  document.getElementById('fileIn').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    stop().then(() => reader.scanFile(f, false).then(go).catch(() => msg('No QR code was found in that image.', true)));
+    e.target.value = '';
+  };
+  document.getElementById('pasteBtn').onclick = () => go(document.getElementById('pasteIn').value);
+  document.getElementById('pasteIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(e.target.value); } });
+})();
+</script>
+{% endblock %}

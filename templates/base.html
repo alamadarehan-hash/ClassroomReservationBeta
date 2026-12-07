@@ -60,6 +60,7 @@
       <a class="nav-link {% if ns == 'classrooms' %}active{% endif %}" href="{% url 'classrooms:browse' %}"><i class="bi bi-calendar3"></i>Browse Rooms</a>
       <a class="nav-link {% if name == 'reserve' %}active{% endif %}" href="{% url 'reservations:reserve' %}"><i class="bi bi-plus-lg"></i>Reserve</a>
       <a class="nav-link {% if name == 'mine' %}active{% endif %}" href="{% url 'reservations:mine' %}"><i class="bi bi-clock-history"></i>My Reservations</a>
+      <a class="nav-link {% if name == 'scan' or name == 'verify' %}active{% endif %}" href="{% url 'reservations:scan' %}"><i class="bi bi-qr-code-scan"></i>Scan QR</a>
       <a class="nav-link {% if name == 'profile' or name == 'password_change' %}active{% endif %}" href="{% url 'profile' %}"><i class="bi bi-person"></i>Profile</a>
     {% endif %}
     </nav>
