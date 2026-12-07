@@ -62,5 +62,10 @@ class Reservation(models.Model):
         return timezone.make_aware(datetime.combine(self.reservation_date, self.start_time))
 
     @property
+    def has_receipt(self):
+        """A receipt exists only once an administrator has approved the reservation."""
+        return self.status in (self.Status.APPROVED, self.Status.COMPLETED)
+
+    @property
     def can_cancel(self):
         return self.status in (self.Status.PENDING, self.Status.APPROVED) and self.start_dt > timezone.localtime()

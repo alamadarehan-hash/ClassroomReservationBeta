@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Receipt {{ receipt_no }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+  <div><h1 class="page-title">Reservation receipt</h1>
+    <p class="page-sub">Your reservation was approved. Keep this receipt as proof of your booking.</p></div>
+  <div class="d-flex gap-2 mb-3">
+    <a href="{% if request.user.is_admin_role %}{% url 'reservations:manage' %}{% else %}{% url 'reservations:mine' %}{% endif %}" class="btn btn-light btn-sm">{% if request.user.is_admin_role %}Back to reservations{% else %}My reservations{% endif %}</a>
+    <a href="{% url 'reservations:receipt_pdf' r.pk %}" class="btn btn-navy btn-sm"><i class="bi bi-download"></i> Download PDF</a>
+  </div>
+</div>
+<div class="card-x" style="max-width:760px">
+  <div class="d-flex flex-wrap justify-content-between gap-2 pb-3 mb-3 border-bottom">
+    <div><div class="tiny text-muted">Receipt no.</div><div class="fw-bold">{{ receipt_no }}</div></div>
+    <div class="text-sm-end"><div class="tiny text-muted">Issued</div><div class="fw-bold">{{ r.reviewed_at|default:r.created_at|date:"M d, Y, h:i A" }}</div></div>
+    <div class="text-sm-end"><div class="tiny text-muted">Status</div>{% include 'partials/status.html' %}</div>
+  </div>
+  <h2 class="h6 fw-bold text-navy">Reserved by</h2>
+  <dl class="row small mb-4">
+    <dt class="col-sm-4 text-muted fw-normal">Name</dt><dd class="col-sm-8 fw-semibold">{{ r.user.display_name }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Role</dt><dd class="col-sm-8 fw-semibold">{{ r.user.get_role_display }}</dd>
+    {% if r.user.student_or_employee_id %}<dt class="col-sm-4 text-muted fw-normal">Student / Employee ID</dt><dd class="col-sm-8 fw-semibold">{{ r.user.student_or_employee_id }}</dd>{% endif %}
+    {% if r.user.department %}<dt class="col-sm-4 text-muted fw-normal">Department / Course</dt><dd class="col-sm-8 fw-semibold">{{ r.user.department }}</dd>{% endif %}
+    <dt class="col-sm-4 text-muted fw-normal">Email</dt><dd class="col-sm-8 fw-semibold">{{ r.user.email }}</dd>
+  </dl>
+  <h2 class="h6 fw-bold text-navy">Reservation details</h2>
+  <dl class="row small mb-0">
+    <dt class="col-sm-4 text-muted fw-normal">Reservation ID</dt><dd class="col-sm-8 fw-semibold">#{{ r.pk }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Room</dt><dd class="col-sm-8 fw-semibold">Room {{ r.classroom.room_number }}, {{ r.classroom.building }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Room type</dt><dd class="col-sm-8 fw-semibold">{{ r.classroom.get_room_type_display }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Date</dt><dd class="col-sm-8 fw-semibold">{{ r.reservation_date|date:"l, F d, Y" }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Time</dt><dd class="col-sm-8 fw-semibold">{{ r.start_time|time:"h:i A" }} – {{ r.end_time|time:"h:i A" }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Purpose</dt><dd class="col-sm-8 fw-semibold">{{ r.purpose }}</dd>
+    <dt class="col-sm-4 text-muted fw-normal">Participants</dt><dd class="col-sm-8 fw-semibold">{{ r.participants }}</dd>
+    {% if r.additional_notes %}<dt class="col-sm-4 text-muted fw-normal">Notes</dt><dd class="col-sm-8 fw-semibold">{{ r.additional_notes }}</dd>{% endif %}
+    <dt class="col-sm-4 text-muted fw-normal">Submitted</dt><dd class="col-sm-8 fw-semibold">{{ r.created_at|date:"M d, Y, h:i A" }}</dd>
+    {% if r.reviewed_by %}<dt class="col-sm-4 text-muted fw-normal">Approved by</dt><dd class="col-sm-8 fw-semibold">{{ r.reviewed_by.display_name }} · {{ r.reviewed_at|date:"M d, Y, h:i A" }}</dd>{% endif %}
+  </dl>
+</div>
+{% endblock %}

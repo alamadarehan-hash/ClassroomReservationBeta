@@ -64,7 +64,7 @@ def approve_reservation(pk, admin):
                       participants=res.participants, exclude_pk=res.pk, statuses=(S.APPROVED,))
         res.status, res.reviewed_by, res.reviewed_at, res.rejection_reason = S.APPROVED, admin, timezone.now(), ''
         res.save()
-    notify(res.user, 'Reservation approved', f'Your reservation for {describe(res)} was approved.', N.Type.APPROVED)
+    notify(res.user, 'Reservation approved', f'Your reservation for {describe(res)} was approved. You can now view and download your receipt in My Reservations.', N.Type.APPROVED)
     log_activity(admin, 'reservation_approved', f'Approved #{res.pk}')
     return res
 

@@ -3,13 +3,13 @@ import csv
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
 from django.views.decorators.http import require_POST
 
-from accounts.decorators import admin_required, member_required
+from accounts.decorators import admin_required, member_required, role_required
 from accounts.utils import paginate, safe_date, safe_next
 from classrooms.models import Classroom
 from notifications.models import Notification as N
@@ -17,6 +17,7 @@ from notifications.services import log_activity, notify
 from . import services
 from .forms import AdminReservationForm, ReservationForm
 from .models import Reservation
+from .receipts import build_receipt_pdf, receipt_filename, receipt_number
 
 S = Reservation.Status
 
@@ -25,7 +26,7 @@ def filter_reservations(request, qs):
     g = request.GET
     q = g.get('q', '').strip()
     if q:
-        cond = (Q(classroom__room_number__icontains=q) | Q(classroom__building__icontains=q) |
+        cond = (Q(classroom__room_number__icontains=q) | Q(classroom__building__name__icontains=q) |
                 Q(purpose__icontains=q) | Q(user__username__icontains=q) |
                 Q(user__first_name__icontains=q) | Q(user__last_name__icontains=q))
         if q.isdigit():
@@ -66,6 +67,28 @@ def my_reservations(request):
     page, qs_str = paginate(request, qs, 10)
     return render(request, 'member/my_reservations.html', {
         'page': page, 'qs': qs_str, 'f': request.GET, 'statuses': S.choices})
+
+
+def _receipt_reservation(request, pk):
+    """The owner or an administrator may open a receipt, and only once it is approved. Otherwise 404."""
+    res = get_object_or_404(Reservation.objects.select_related('user', 'classroom__building', 'reviewed_by'), pk=pk)
+    if (res.user_id != request.user.pk and not request.user.is_admin_role) or not res.has_receipt:
+        raise Http404
+    return res
+
+
+@role_required('student', 'faculty', 'admin')
+def receipt(request, pk):
+    res = _receipt_reservation(request, pk)
+    return render(request, 'member/receipt.html', {'r': res, 'receipt_no': receipt_number(res)})
+
+
+@role_required('student', 'faculty', 'admin')
+def receipt_pdf(request, pk):
+    res = _receipt_reservation(request, pk)
+    response = HttpResponse(build_receipt_pdf(res), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{receipt_filename(res)}"'
+    return response
 
 
 @member_required
