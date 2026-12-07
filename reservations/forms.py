@@ -2,7 +2,7 @@ from django import forms
 from django.utils import timezone
 
 from accounts.forms import BootstrapMixin
-from classrooms.models import Classroom
+from classrooms.models import Building, Classroom
 from .models import Reservation
 from .services import S, validate_slot
 
@@ -19,14 +19,19 @@ def _widgets():
 
 
 class ReservationForm(BootstrapMixin, forms.ModelForm):
+    # Step 1 of the picker: only used to show that building's rooms; the room itself is `classroom`.
+    building = forms.ModelChoiceField(queryset=Building.objects.none(), required=False, empty_label='— Select an option —')
+
     class Meta:
         model = Reservation
         fields = ('classroom', 'reservation_date', 'start_time', 'end_time', 'purpose', 'participants', 'additional_notes')
-        widgets = _widgets()
-        labels = {'classroom': 'Select classroom', 'purpose': 'Purpose of reservation'}
+        widgets = {**_widgets(), 'classroom': forms.HiddenInput()}
+        labels = {'classroom': 'Classroom', 'purpose': 'Purpose of reservation'}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['building'].queryset = Building.objects.all()
+        self.fields['building'].label = 'Select building'
         self.fields['classroom'].queryset = Classroom.objects.filter(status=Classroom.Status.AVAILABLE)
         self.fields['classroom'].label_from_instance = lambda r: f'Room {r.room_number} – {r.building} (cap. {r.capacity})'
         self.fields['reservation_date'].widget.attrs['min'] = timezone.localdate().isoformat()
@@ -36,6 +41,8 @@ class ReservationForm(BootstrapMixin, forms.ModelForm):
         if all(c.get(k) is not None for k in ('classroom', 'reservation_date', 'start_time', 'end_time', 'participants')):
             validate_slot(classroom=c['classroom'], date=c['reservation_date'], start=c['start_time'],
                           end=c['end_time'], participants=c['participants'])
+        if c.get('building') and c.get('classroom') and c['classroom'].building_id != c['building'].pk:
+            self.add_error('classroom', 'The selected room does not belong to the selected building.')
         return c
 
 

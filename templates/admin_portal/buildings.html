@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Buildings{% endblock %}
+{% block content %}
+<h1 class="page-title">Buildings</h1><p class="page-sub">Rename buildings and add or remove their rooms. Changes appear immediately on the members' reservation page.</p>
+<div class="row g-3 row-cols-1 row-cols-md-2 row-cols-xl-3">
+{% for b in buildings %}
+  <div class="col"><div class="card-x h-100 d-flex flex-column">
+    <div class="d-flex align-items-center gap-3 mb-2"><span class="brand-logo"><i class="bi bi-building"></i></span>
+      <div><h2 class="h6 fw-bold mb-0">{{ b.name }}</h2><div class="tiny text-muted">{{ b.room_count }} room{{ b.room_count|pluralize }} · {{ b.free }} available</div></div></div>
+    <a href="{% url 'classrooms:building' b.pk %}" class="btn btn-navy btn-sm mt-auto align-self-start px-3">Manage building</a>
+  </div></div>
+{% empty %}<div class="col-12"><div class="card-x text-center text-muted py-5">No buildings yet.</div></div>
+{% endfor %}
+</div>
+{% endblock %}

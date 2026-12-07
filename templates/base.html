@@ -51,7 +51,8 @@
     <nav class="nav flex-column gap-1">
     {% if request.user.is_admin_role %}
       <a class="nav-link {% if ns == 'dashboard' %}active{% endif %}" href="{% url 'dashboard:admin' %}"><i class="bi bi-grid"></i>Dashboard</a>
-      <a class="nav-link {% if ns == 'classrooms' %}active{% endif %}" href="{% url 'classrooms:manage' %}"><i class="bi bi-door-open"></i>Room Management</a>
+      <a class="nav-link {% if ns == 'classrooms' and 'building' not in name %}active{% endif %}" href="{% url 'classrooms:manage' %}"><i class="bi bi-door-open"></i>Room Management</a>
+      <a class="nav-link {% if ns == 'classrooms' and 'building' in name %}active{% endif %}" href="{% url 'classrooms:buildings' %}"><i class="bi bi-building"></i>Buildings</a>
       <a class="nav-link {% if ns == 'reservations' %}active{% endif %}" href="{% url 'reservations:manage' %}"><i class="bi bi-calendar-check"></i>Reservation</a>
       <a class="nav-link {% if 'user_' in name %}active{% endif %}" href="{% url 'user_list' %}"><i class="bi bi-people"></i>User Management</a>
     {% else %}

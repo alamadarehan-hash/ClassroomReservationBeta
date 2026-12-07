@@ -13,6 +13,16 @@ class Facility(models.Model):
         return self.name
 
 
+class Building(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
 class Classroom(models.Model):
     class RoomType(models.TextChoices):
         LECTURE = 'lecture', 'Lecture Room'
@@ -28,7 +38,7 @@ class Classroom(models.Model):
         MAINTENANCE = 'maintenance', 'Under Maintenance'
 
     room_number = models.CharField(max_length=20)
-    building = models.CharField(max_length=100)
+    building = models.ForeignKey(Building, on_delete=models.PROTECT, related_name='rooms')
     room_type = models.CharField(max_length=20, choices=RoomType.choices, default=RoomType.LECTURE)
     capacity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     description = models.TextField(blank=True)

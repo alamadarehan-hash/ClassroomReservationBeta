@@ -45,8 +45,9 @@ def filter_reservations(request, qs):
 def reserve(request):
     initial = {}
     room_id = request.GET.get('room', '')
-    if room_id.isdigit() and Classroom.objects.filter(pk=room_id, status='available').exists():
-        initial['classroom'] = int(room_id)
+    room = Classroom.objects.filter(pk=room_id, status='available').first() if room_id.isdigit() else None
+    if room:
+        initial['classroom'], initial['building'] = room.pk, room.building_id
     form = ReservationForm(request.POST or None, initial=initial)
     if request.method == 'POST' and form.is_valid():
         try:

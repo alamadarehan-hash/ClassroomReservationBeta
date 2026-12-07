@@ -11,8 +11,10 @@ from accounts.utils import paginate, safe_date
 from notifications.services import log_activity
 from reservations.models import Reservation
 from django.utils.dateparse import parse_time
-from .forms import ClassroomForm
-from .models import Classroom, Facility
+from django.utils.dateparse import parse_date
+from accounts.utils import safe_next
+from .forms import BuildingRoomForm, BuildingForm, ClassroomForm
+from .models import Building, Classroom, Facility
 
 
 @member_required
@@ -23,7 +25,7 @@ def browse(request):
     if q:
         qs = qs.filter(room_number__icontains=q)
     if building:
-        qs = qs.filter(building=building)
+        qs = qs.filter(building__name=building)
     if rtype in Classroom.RoomType.values:
         qs = qs.filter(room_type=rtype)
     if g.get('capacity', '').isdigit():
@@ -42,7 +44,7 @@ def browse(request):
     page, qs_str = paginate(request, qs.distinct(), 8)
     return render(request, 'member/browse_rooms.html', {
         'page': page, 'qs': qs_str, 'f': g,
-        'buildings': Classroom.objects.order_by().values_list('building', flat=True).distinct(),
+        'buildings': Building.objects.values_list('name', flat=True),
         'types': Classroom.RoomType.choices, 'facilities': Facility.objects.all(), 'selected': selected})
 
 
@@ -50,7 +52,7 @@ def browse(request):
 def room_info(request, pk):
     r = get_object_or_404(Classroom, pk=pk)
     return JsonResponse({
-        'id': r.pk, 'label': str(r), 'room_number': r.room_number, 'building': r.building,
+        'id': r.pk, 'label': str(r), 'room_number': r.room_number, 'building': r.building.name,
         'type': r.get_room_type_display(), 'capacity': r.capacity, 'status': r.get_status_display(),
         'description': r.description, 'facilities': [f.name for f in r.facilities.all()],
         'image': r.room_image.url if r.room_image else ''})
@@ -63,9 +65,9 @@ def manage(request):
     g = request.GET
     q = g.get('q', '').strip()
     if q:
-        qs = qs.filter(Q(room_number__icontains=q) | Q(building__icontains=q))
+        qs = qs.filter(Q(room_number__icontains=q) | Q(building__name__icontains=q))
     if g.get('building'):
-        qs = qs.filter(building=g['building'])
+        qs = qs.filter(building__name=g['building'])
     if g.get('type') in Classroom.RoomType.values:
         qs = qs.filter(room_type=g['type'])
     if g.get('status') in Classroom.Status.values:
@@ -81,7 +83,7 @@ def manage(request):
     page, qs_str = paginate(request, qs, 10)
     return render(request, 'admin_portal/rooms.html', {
         'page': page, 'qs': qs_str, 'stats': stats, 'f': g,
-        'buildings': Classroom.objects.order_by().values_list('building', flat=True).distinct(),
+        'buildings': Building.objects.values_list('name', flat=True),
         'types': Classroom.RoomType.choices, 'statuses': Classroom.Status.choices})
 
 
@@ -110,4 +112,75 @@ def room_delete(request, pk):
             messages.success(request, f'{label} deleted.')
         except ProtectedError:
             messages.error(request, 'This room is still referenced and cannot be deleted.')
-    return redirect('classrooms:manage')
+    return redirect(safe_next(request, 'classrooms:manage'))
+
+
+# ---------- Building -> rooms picker (reservation page) ----------
+def room_states(rooms, day=None, start=None, end=None):
+    """Return [(room, state)] where state is available / occupied / maintenance.
+
+    With a date + start + end the rooms are checked against that exact slot (same rule as
+    reservations.services.validate_slot); otherwise they are checked against right now."""
+    if day and start and end and end > start:
+        clash = Reservation.objects.filter(reservation_date=day, status__in=['pending', 'approved'],
+                                           start_time__lt=end, end_time__gt=start)
+    else:
+        now = timezone.localtime()
+        clash = Reservation.objects.filter(reservation_date=now.date(), status__in=['pending', 'approved'],
+                                           start_time__lte=now.time(), end_time__gt=now.time())
+    busy = set(clash.values_list('classroom_id', flat=True))
+    out = []
+    for r in rooms:
+        if r.status == Classroom.Status.MAINTENANCE:
+            state = 'maintenance'
+        elif r.status != Classroom.Status.AVAILABLE or r.pk in busy:
+            state = 'occupied'
+        else:
+            state = 'available'
+        out.append((r, state))
+    return out
+
+
+@member_required
+def building_rooms(request, pk):
+    """AJAX: the rooms of one building and whether each is available, occupied or under maintenance."""
+    b = get_object_or_404(Building, pk=pk)
+    g = request.GET
+    states = room_states(b.rooms.order_by('room_number'), parse_date(g.get('date') or ''),
+                         parse_time(g.get('start') or ''), parse_time(g.get('end') or ''))
+    return JsonResponse({'building': b.name, 'rooms': [
+        {'id': r.pk, 'number': r.room_number, 'state': state, 'capacity': r.capacity,
+         'type': r.get_room_type_display()} for r, state in states]})
+
+
+# ---------- Administrator: buildings ----------
+@admin_required
+def buildings(request):
+    items = Building.objects.annotate(room_count=Count('rooms'),
+                                      free=Count('rooms', filter=Q(rooms__status='available')))
+    return render(request, 'admin_portal/buildings.html', {'buildings': items})
+
+
+@admin_required
+def building_detail(request, pk):
+    b = get_object_or_404(Building, pk=pk)
+    name_form, room_form_ = BuildingForm(instance=b), BuildingRoomForm(building=b)
+    if request.method == 'POST':
+        if request.POST.get('action') == 'rename':
+            name_form = BuildingForm(request.POST, instance=b)
+            if name_form.is_valid():
+                old = Building.objects.get(pk=b.pk).name
+                b = name_form.save()
+                log_activity(request.user, 'building_renamed', f'Renamed {old} to {b.name}')
+                messages.success(request, f'Building renamed to {b.name}.')
+                return redirect('classrooms:building', pk=b.pk)
+        else:
+            room_form_ = BuildingRoomForm(request.POST, building=b)
+            if room_form_.is_valid():
+                room = room_form_.save()
+                log_activity(request.user, 'room_saved', f'Added {room}')
+                messages.success(request, f'{room} added.')
+                return redirect('classrooms:building', pk=b.pk)
+    rooms = b.rooms.prefetch_related('facilities').order_by('room_number')
+    return render(request, 'admin_portal/building_detail.html', {
+        'b': b, 'rooms': room_states(rooms), 'name_form': name_form, 'room_form': room_form_})

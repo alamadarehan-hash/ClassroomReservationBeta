@@ -4,10 +4,11 @@
 <h1 class="page-title">Reservation Request</h1><p class="page-sub">Book an available classroom for your activity.</p>
 <div class="row g-3">
   <div class="col-lg-7"><div class="card-x">
-    <form method="post" id="reserveForm" novalidate data-check-url="{% url 'reservations:check' %}" data-info-url="{% url 'classrooms:info' 0 %}">
+    <form method="post" id="reserveForm" novalidate data-check-url="{% url 'reservations:check' %}" data-info-url="{% url 'classrooms:info' 0 %}" data-rooms-url="{% url 'classrooms:building_rooms' 0 %}">
       {% csrf_token %}{% include 'partials/form_errors.html' %}
       <div class="row g-3">
-        {% include 'partials/field.html' with field=form.classroom %}
+        {% include 'partials/field.html' with field=form.building %}
+        {{ form.classroom }}
         {% include 'partials/field.html' with field=form.reservation_date cls='col-md-4' %}
         {% include 'partials/field.html' with field=form.start_time cls='col-6 col-md-4' %}
         {% include 'partials/field.html' with field=form.end_time cls='col-6 col-md-4' %}
@@ -15,17 +16,25 @@
         {% include 'partials/field.html' with field=form.participants cls='col-md-4' %}
         {% include 'partials/field.html' with field=form.additional_notes %}
       </div>
+      {% if form.classroom.errors %}<div class="text-danger small mt-2">{% for e in form.classroom.errors %}{{ e }} {% endfor %}</div>{% endif %}
       <div id="availability" class="alert d-none mt-3 mb-0"></div>
       <div class="mt-4 d-flex gap-2"><button class="btn btn-navy px-4">Submit request</button><a href="{% url 'classrooms:browse' %}" class="btn btn-light">Browse rooms</a></div>
     </form></div></div>
-  <div class="col-lg-5"><div class="card-x" id="preview">
-    <h2 class="h6 fw-bold" id="pvTitle">Select a classroom</h2>
-    <div id="pvEmpty" class="text-muted small">Room details will appear here.</div>
-    <div id="pvBody" class="d-none">
+  <div class="col-lg-5"><div class="card-x" id="roomPanel">
+    <h2 class="h6 fw-bold mb-3" id="rpTitle">Select a building</h2>
+    <div id="rpEmpty" class="text-muted small">Choose a building to see its classrooms and which ones are available.</div>
+    <div id="rpGrid" class="room-grid d-none"></div>
+    <div id="rpNone" class="text-muted small d-none">This building has no rooms yet.</div>
+    <div id="pvBody" class="d-none mt-3 pt-3 border-top">
+      <div class="fw-semibold mb-1" id="pvTitle"></div>
       <img id="pvImg" class="img-fluid rounded mb-2 d-none" alt="">
       <div class="small"><div><strong>Type:</strong> <span id="pvType"></span></div><div><strong>Capacity:</strong> <span id="pvCap"></span> persons</div>
       <div><strong>Facilities:</strong> <span id="pvFac"></span></div><div class="text-muted mt-1" id="pvDesc"></div></div>
-    </div></div></div>
+    </div>
+    <div class="room-legend mt-3">
+      <span><i class="dot dot-available"></i>available</span><span><i class="dot dot-occupied"></i>occupied</span><span><i class="dot dot-maintenance"></i>under maintenance</span>
+    </div>
+  </div></div>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -33,7 +42,9 @@
 (() => {
   const f = document.getElementById('reserveForm'), box = document.getElementById('availability');
   const el = n => f.querySelector(`[name=${n}]`), $ = id => document.getElementById(id);
+  const LABEL = {available: 'Available', occupied: 'Occupied', maintenance: 'Under maintenance'};
   let timer;
+
   async function check() {
     if (!['classroom', 'reservation_date', 'start_time', 'end_time'].every(n => el(n).value)) { box.classList.add('d-none'); return; }
     const p = new URLSearchParams({room: el('classroom').value, date: el('reservation_date').value,
@@ -45,18 +56,66 @@
       box.textContent = d.message;
     } catch (e) {}
   }
-  async function loadRoom() {
+
+  async function showRoom() {
     const id = el('classroom').value;
-    if (!id) { $('pvBody').classList.add('d-none'); $('pvEmpty').classList.remove('d-none'); $('pvTitle').textContent = 'Select a classroom'; return; }
-    const d = await (await fetch(f.dataset.infoUrl.replace('/0/', '/' + id + '/'))).json();
-    $('pvTitle').textContent = d.label; $('pvType').textContent = d.type; $('pvCap').textContent = d.capacity;
-    $('pvFac').textContent = d.facilities.join(', ') || '—'; $('pvDesc').textContent = d.description;
-    $('pvImg').classList.toggle('d-none', !d.image); if (d.image) $('pvImg').src = d.image;
-    $('pvEmpty').classList.add('d-none'); $('pvBody').classList.remove('d-none');
+    if (!id) { $('pvBody').classList.add('d-none'); return; }
+    try {
+      const d = await (await fetch(f.dataset.infoUrl.replace('/0/', '/' + id + '/'))).json();
+      $('pvTitle').textContent = d.label; $('pvType').textContent = d.type; $('pvCap').textContent = d.capacity;
+      $('pvFac').textContent = d.facilities.join(', ') || '—'; $('pvDesc').textContent = d.description;
+      $('pvImg').classList.toggle('d-none', !d.image); if (d.image) $('pvImg').src = d.image;
+      $('pvBody').classList.remove('d-none');
+    } catch (e) {}
   }
-  f.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(check, 350); });
-  el('classroom').addEventListener('change', loadRoom);
-  loadRoom(); check();
+
+  function select(id) {
+    el('classroom').value = id || '';
+    $('rpGrid').querySelectorAll('.room-tile').forEach(t => t.classList.toggle('selected', t.dataset.id === String(id)));
+    showRoom(); check();
+  }
+
+  // Step 2: show the chosen building's rooms. Occupied is worked out for the picked date/time
+  // (or for right now until a date and time are chosen).
+  async function loadRooms() {
+    const b = el('building').value, grid = $('rpGrid');
+    $('rpNone').classList.add('d-none');
+    if (!b) {
+      $('rpTitle').textContent = 'Select a building'; $('rpEmpty').classList.remove('d-none'); grid.classList.add('d-none');
+      select(''); return;
+    }
+    const p = new URLSearchParams({date: el('reservation_date').value, start: el('start_time').value, end: el('end_time').value});
+    let d;
+    try { d = await (await fetch(f.dataset.roomsUrl.replace('/0/', '/' + b + '/') + '?' + p)).json(); } catch (e) { return; }
+    $('rpTitle').textContent = d.building + ' - Classrooms';
+    $('rpEmpty').classList.add('d-none');
+    grid.innerHTML = '';
+    const current = el('classroom').value;
+    let stillOk = false;
+    d.rooms.forEach(r => {
+      const t = document.createElement('button');
+      t.type = 'button'; t.dataset.id = r.id;
+      t.className = 'room-tile room-' + r.state;
+      t.disabled = r.state !== 'available';
+      t.title = `Room ${r.number} · ${LABEL[r.state]} · ${r.type}, ${r.capacity} persons`;
+      t.innerHTML = '<span class="num"></span><span class="sub">room</span>';
+      t.querySelector('.num').textContent = r.number;
+      if (r.state === 'available') t.addEventListener('click', () => select(r.id));
+      if (String(r.id) === current && r.state === 'available') { stillOk = true; t.classList.add('selected'); }
+      grid.appendChild(t);
+    });
+    grid.classList.toggle('d-none', !d.rooms.length);
+    $('rpNone').classList.toggle('d-none', d.rooms.length > 0);
+    if (current && !stillOk) select('');      // chosen room is no longer free for the new slot / other building
+    else if (current) showRoom();
+  }
+
+  f.addEventListener('input', e => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (e.target.name !== 'building') { loadRooms(); } check(); }, 350);
+  });
+  el('building').addEventListener('change', () => { el('classroom').value = ''; $('pvBody').classList.add('d-none'); loadRooms(); check(); });
+  loadRooms(); check();
 })();
 </script>
 {% endblock %}

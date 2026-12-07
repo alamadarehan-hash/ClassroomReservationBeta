@@ -9,12 +9,13 @@
   <div class="col-6 col-xl-3"><div class="card-x"><div class="fs-2 fw-bold">{{ stats.maintenance }}</div><div class="small text-muted">Under Maintenance</div></div></div>
 </div>
 <div class="card-x">
-  <form method="get" class="row g-2 mb-3">
-    <div class="col-md-3"><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="Search room number or building"></div>
-    <div class="col-6 col-md-2"><select name="building" class="form-select form-select-sm"><option value="">All Buildings</option>{% for b in buildings %}<option {% if f.building == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-2"><select name="type" class="form-select form-select-sm"><option value="">All Types</option>{% for v,l in types %}<option value="{{ v }}" {% if f.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-2"><select name="status" class="form-select form-select-sm"><option value="">All Status</option>{% for v,l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-3 d-flex gap-2 justify-content-md-end"><button class="btn btn-light btn-sm">Filter</button><a href="{% url 'classrooms:add' %}" class="btn btn-navy btn-sm"><i class="bi bi-plus-lg"></i> Add Room</a></div>
+  <form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <input name="q" value="{{ f.q }}" class="form-control form-control-sm" style="flex:1 1 220px;max-width:300px" placeholder="Search room number or building">
+    <select name="building" class="form-select form-select-sm" style="width:auto;min-width:160px"><option value="">All Buildings</option>{% for b in buildings %}<option {% if f.building == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+    <select name="type" class="form-select form-select-sm" style="width:auto;min-width:160px"><option value="">All Types</option>{% for v,l in types %}<option value="{{ v }}" {% if f.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <select name="status" class="form-select form-select-sm" style="width:auto;min-width:160px"><option value="">All Status</option>{% for v,l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <button class="btn btn-light btn-sm">Filter</button>
+    <a href="{% url 'classrooms:add' %}" class="btn btn-navy btn-sm d-inline-flex align-items-center gap-1"><i class="bi bi-plus-lg"></i> Add Room</a>
   </form>
   <div class="table-responsive"><table class="table app-table align-middle">
     <thead><tr><th>Room ID</th><th>Room</th><th>Building</th><th>Type</th><th>Capacity</th><th>Facilities</th><th>Status</th><th>Action</th></tr></thead>
