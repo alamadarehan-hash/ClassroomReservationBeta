@@ -1,15 +1,42 @@
 {% extends 'base.html' %}
 {% block title %}Buildings{% endblock %}
 {% block content %}
-<h1 class="page-title">Buildings</h1><p class="page-sub">Rename buildings and add or remove their rooms. Changes appear immediately on the members' reservation page.</p>
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+  <div><h1 class="page-title">Buildings</h1><p class="page-sub mb-0">Rename buildings and add or remove their rooms. Changes appear immediately on the members' reservation page.</p></div>
+  <button type="button" class="btn btn-navy d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#addBuildingModal" data-no-loading="1"><i class="bi bi-plus-lg"></i> Add Building</button>
+</div>
 <div class="row g-3 row-cols-1 row-cols-md-2 row-cols-xl-3">
 {% for b in buildings %}
-  <div class="col"><div class="card-x h-100 d-flex flex-column">
-    <div class="d-flex align-items-center gap-3 mb-2"><span class="brand-logo"><i class="bi bi-building"></i></span>
-      <div><h2 class="h6 fw-bold mb-0">{{ b.name }}</h2><div class="tiny text-muted">{{ b.room_count }} room{{ b.room_count|pluralize }} · {{ b.free }} available</div></div></div>
-    <a href="{% url 'classrooms:building' b.pk %}" class="btn btn-navy btn-sm mt-auto align-self-start px-3">Manage building</a>
+  <div class="col"><div class="card-x h-100">
+    <div class="d-flex align-items-center gap-3">
+      <div class="bld-ico"><i class="bi bi-building"></i></div>
+      <div class="min-w-0">
+        <h2 class="h6 fw-bold mb-0">{{ b.name }}</h2>
+        <div class="tiny text-muted">{{ b.room_count }} room{{ b.room_count|pluralize }} · {{ b.free }} available</div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <a href="{% url 'classrooms:building' b.pk %}" class="btn btn-navy btn-sm px-3">Manage building</a>
+      <button type="button" class="btn btn-outline-danger btn-sm btn-pill px-3" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'classrooms:building_delete' b.pk %}"
+        data-title="Delete building" data-message="Delete {{ b.name }}{% if b.room_count %} and its {{ b.room_count }} room{{ b.room_count|pluralize }}{% endif %}? Buildings whose rooms have reservation history cannot be deleted." data-ok="Delete">Delete</button>
+    </div>
   </div></div>
 {% empty %}<div class="col-12"><div class="card-x text-center text-muted py-5">No buildings yet.</div></div>
 {% endfor %}
 </div>
+
+<div class="modal fade" id="addBuildingModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><form method="post" class="modal-content" novalidate>
+  {% csrf_token %}
+  <div class="modal-header"><h5 class="modal-title">Add building</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <label class="form-label fw-semibold small" for="{{ form.name.id_for_label }}">Building name <span class="text-danger">*</span></label>
+    {{ form.name }}
+    {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+    <div class="form-text">e.g. Building F or Science Hall. You can add its rooms right after.</div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal" data-no-loading="1">Cancel</button><button class="btn btn-navy">Add building</button></div>
+</form></div></div>
+{% endblock %}
+{% block scripts %}
+{% if show_modal and form.errors %}<script>document.addEventListener('DOMContentLoaded', () => new bootstrap.Modal('#addBuildingModal').show());</script>{% endif %}
 {% endblock %}

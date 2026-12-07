@@ -12,4 +12,5 @@ urlpatterns = [
     path('manage/add/', views.room_form, name='add'),
     path('manage/<int:pk>/edit/', views.room_form, name='edit'),
     path('manage/<int:pk>/delete/', views.room_delete, name='delete'),
+    path('manage/buildings/<int:pk>/delete/', views.building_delete, name='building_delete'),
 ]

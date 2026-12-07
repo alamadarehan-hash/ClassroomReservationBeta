@@ -156,9 +156,19 @@ def building_rooms(request, pk):
 # ---------- Administrator: buildings ----------
 @admin_required
 def buildings(request):
-    items = Building.objects.annotate(room_count=Count('rooms'),
-                                      free=Count('rooms', filter=Q(rooms__status='available')))
-    return render(request, 'admin_portal/buildings.html', {'buildings': items})
+    form = BuildingForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        b = form.save()
+        log_activity(request.user, 'building_added', f'Added {b.name}')
+        messages.success(request, f'{b.name} added. You can now add its rooms.')
+        return redirect('classrooms:building', pk=b.pk)
+    items = list(Building.objects.prefetch_related('rooms').annotate(
+        room_count=Count('rooms'), free=Count('rooms', filter=Q(rooms__status='available'))))
+    for b in items:
+        b.cover = next((r for r in b.rooms.all() if r.room_image), None)   # first room that has a photo
+        b.previews = [r for r in b.rooms.all()][:5]
+    return render(request, 'admin_portal/buildings.html', {
+        'buildings': items, 'form': form, 'show_modal': request.method == 'POST'})
 
 
 @admin_required
@@ -184,3 +194,22 @@ def building_detail(request, pk):
     rooms = b.rooms.prefetch_related('facilities').order_by('room_number')
     return render(request, 'admin_portal/building_detail.html', {
         'b': b, 'rooms': room_states(rooms), 'name_form': name_form, 'room_form': room_form_})
+
+@admin_required
+@require_POST
+def building_delete(request, pk):
+    b = get_object_or_404(Building, pk=pk)
+    if Reservation.objects.filter(classroom__building=b).exists():     # protect reservation history
+        messages.error(request, f'{b.name} has rooms with reservation history and cannot be deleted. '
+                                'Set its rooms to Unavailable instead.')
+        return redirect('classrooms:buildings')
+    name, count = b.name, b.rooms.count()
+    try:
+        b.rooms.all().delete()
+        b.delete()
+    except ProtectedError:
+        messages.error(request, f'{name} is still referenced and cannot be deleted.')
+        return redirect('classrooms:buildings')
+    log_activity(request.user, 'building_deleted', f'Deleted {name} ({count} room{"s" if count != 1 else ""})')
+    messages.success(request, f'{name} deleted.' if not count else f'{name} and its {count} room{"s" if count != 1 else ""} deleted.')
+    return redirect('classrooms:buildings')

@@ -112,3 +112,15 @@ a{color:var(--blue)} .text-navy{color:var(--navy)} .tiny{font-size:.72rem}
   .login-page{display:grid;place-items:center;padding:1rem}.login-white,.login-title{display:none}
   .login-form{position:static;transform:none;width:min(100%,400px);background:#fff;padding:2rem;border-radius:16px}
 }
+
+/* building -> room picker */
+.room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:.6rem}
+.room-tile{background:#fff;border:1.5px solid #cfd6e0;border-radius:6px;padding:.35rem .2rem;text-align:center;line-height:1.1;cursor:pointer;transition:.12s}
+.room-tile .num{display:block;font-weight:700;font-size:.95rem;color:#1b2a41}.room-tile .sub{display:block;font-size:.6rem;color:#8a94a3}
+.room-tile.room-available{border-color:#22c55e}.room-tile.room-available:hover{background:#ecfdf3}
+.room-tile.room-occupied{border-color:#ef4444;background:#fef2f2}.room-tile.room-maintenance{border-color:#f59e0b;background:#fffaf0}
+.room-tile:disabled{cursor:not-allowed;opacity:.8}
+.room-tile.selected{background:var(--navy);border-color:var(--navy)}.room-tile.selected .num,.room-tile.selected .sub{color:#fff}
+.room-legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.7rem;color:#5f6672}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.3rem}
+.dot-available{background:#22c55e}.dot-occupied{background:#ef4444}.dot-maintenance{background:#f59e0b}
