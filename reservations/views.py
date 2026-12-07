@@ -18,7 +18,7 @@ from notifications.services import log_activity, notify
 from . import services
 from .forms import AdminReservationForm, ReservationForm
 from .models import Reservation
-from .receipts import (build_receipt_pdf, check_receipt, qr_svg_uri, read_token, receipt_filename,
+from .receipts import (build_receipt_pdf, check_receipt, qr_png_bytes, qr_svg_uri, read_token, receipt_filename,
                        receipt_number, verify_token)
 
 S = Reservation.Status
@@ -88,7 +88,8 @@ def receipt(request, pk):
     res = _receipt_reservation(request, pk)
     url = _verify_url(request, res)
     return render(request, 'member/receipt.html', {
-        'r': res, 'receipt_no': receipt_number(res), 'qr': qr_svg_uri(url), 'verify_url': url})
+        'r': res, 'receipt_no': receipt_number(res), 'qr': qr_svg_uri(url), 'verify_url': url,
+        'qr_code': verify_token(res)})
 
 
 @role_required('student', 'faculty', 'admin')
@@ -96,6 +97,15 @@ def receipt_pdf(request, pk):
     res = _receipt_reservation(request, pk)
     response = HttpResponse(build_receipt_pdf(res, _verify_url(request, res)), content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{receipt_filename(res)}"'
+    return response
+
+
+@role_required('student', 'faculty', 'admin')
+def receipt_qr(request, pk):
+    """Download the receipt's verification QR code as a PNG image."""
+    res = _receipt_reservation(request, pk)
+    response = HttpResponse(qr_png_bytes(_verify_url(request, res)), content_type='image/png')
+    response['Content-Disposition'] = f'attachment; filename="{receipt_number(res)}-QR.png"'
     return response
 
 

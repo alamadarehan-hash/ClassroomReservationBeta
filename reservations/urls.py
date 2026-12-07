@@ -8,6 +8,7 @@ urlpatterns = [
     path('mine/<int:pk>/cancel/', views.cancel, name='cancel'),
     path('receipt/<int:pk>/', views.receipt, name='receipt'),
     path('receipt/<int:pk>/download/', views.receipt_pdf, name='receipt_pdf'),
+    path('receipt/<int:pk>/qr/', views.receipt_qr, name='receipt_qr'),
     path('scan/', views.scan, name='scan'),
     path('verify/<str:token>/', views.verify, name='verify'),
     path('check/', views.check_availability, name='check'),

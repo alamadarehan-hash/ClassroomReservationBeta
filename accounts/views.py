@@ -7,14 +7,17 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
-
 from notifications.services import log_activity
 from .decorators import admin_required
-from .forms import (AdminUserCreateForm, AdminUserEditForm, LoginForm, ProfileForm,
-                    StyledPasswordChangeForm)
+from .forms import (AdminUserCreateForm, AdminUserEditForm, LoginForm, ProfileForm, StyledPasswordChangeForm)
 from .models import User
 from .permissions import can_change_privileges
 from .utils import paginate, safe_next
+
+
+REMEMBER_COOKIE = 'remembered_user'
+REMEMBER_SALT = 'login-remember-me'
+REMEMBER_AGE = 60 * 60 * 24 * 30          # 30 days
 
 
 class LoginView(auth_views.LoginView):
@@ -22,13 +25,26 @@ class LoginView(auth_views.LoginView):
     template_name = 'authentication/login.html'
     redirect_authenticated_user = True
 
+    def get_initial(self):
+        """Pre-fill the username (and tick the box) for someone who used Remember me before."""
+        initial = super().get_initial()
+        remembered = self.request.get_signed_cookie(REMEMBER_COOKIE, default=None, salt=REMEMBER_SALT)
+        if remembered:
+            initial.update(username=remembered, remember_me=True)
+        return initial
+
     def form_valid(self, form):
         response = super().form_valid(form)
-        if not form.cleaned_data.get('remember_me'):
-            self.request.session.set_expiry(0)          # expires when the browser closes
+        if form.cleaned_data.get('remember_me'):
+            self.request.session.set_expiry(REMEMBER_AGE)      # stay signed in for 30 days
+            response.set_signed_cookie(                         # remember the username (never the password)
+                REMEMBER_COOKIE, form.cleaned_data['username'], salt=REMEMBER_SALT, max_age=REMEMBER_AGE,
+                httponly=True, samesite='Lax', secure=self.request.is_secure())
+        else:
+            self.request.session.set_expiry(0)                  # expires when the browser closes
+            response.delete_cookie(REMEMBER_COOKIE)
         log_activity(self.request.user, 'login', f'{self.request.user.username} signed in')
         return response
-
 
 class PasswordChange(SuccessMessageMixin, auth_views.PasswordChangeView):
     form_class = StyledPasswordChangeForm

@@ -24,7 +24,7 @@
     <dt class="col-sm-4 text-muted fw-normal">Email</dt><dd class="col-sm-8 fw-semibold">{{ r.user.email }}</dd>
   </dl>
   <h2 class="h6 fw-bold text-navy">Reservation details</h2>
-  <dl class="row small mb-0">
+  <dl class="row small mb-4">
     <dt class="col-sm-4 text-muted fw-normal">Reservation ID</dt><dd class="col-sm-8 fw-semibold">#{{ r.pk }}</dd>
     <dt class="col-sm-4 text-muted fw-normal">Room</dt><dd class="col-sm-8 fw-semibold">Room {{ r.classroom.room_number }}, {{ r.classroom.building }}</dd>
     <dt class="col-sm-4 text-muted fw-normal">Room type</dt><dd class="col-sm-8 fw-semibold">{{ r.classroom.get_room_type_display }}</dd>
@@ -36,13 +36,35 @@
     <dt class="col-sm-4 text-muted fw-normal">Submitted</dt><dd class="col-sm-8 fw-semibold">{{ r.created_at|date:"M d, Y, h:i A" }}</dd>
     {% if r.reviewed_by %}<dt class="col-sm-4 text-muted fw-normal">Approved by</dt><dd class="col-sm-8 fw-semibold">{{ r.reviewed_by.display_name }} · {{ r.reviewed_at|date:"M d, Y, h:i A" }}</dd>{% endif %}
   </dl>
-</div>
-<div class="card-x mt-3 d-flex flex-wrap align-items-center gap-4" style="max-width:760px">
-  <img src="{{ qr }}" alt="QR code to verify receipt {{ receipt_no }}" width="170" height="170" class="border rounded-3 p-1 bg-white">
-  <div class="flex-grow-1" style="min-width:220px">
+
+  <div class="border-top pt-4 text-center">
     <h2 class="h6 fw-bold text-navy mb-1">Verification QR</h2>
-    <p class="small text-muted mb-2">Scanning this code checks the reservation in the system and shows whether this receipt is genuine and still approved. It is also printed on the PDF.</p>
-    <a href="{% url 'reservations:scan' %}" class="btn btn-outline-primary btn-sm btn-pill"><i class="bi bi-qr-code-scan"></i> Scan a QR code</a>
+    <p class="small text-muted mx-auto mb-3" style="max-width:480px">Scanning this code checks the reservation in the system and shows whether this receipt is genuine and still approved. It is also printed on the PDF.</p>
+    <img src="{{ qr }}" alt="QR code to verify receipt {{ receipt_no }}" width="260" height="260" class="border rounded-3 p-2 bg-white" style="width:260px;height:260px;max-width:100%">
+    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+      <a href="{% url 'reservations:receipt_qr' r.pk %}" class="btn btn-navy btn-sm" data-no-loading="1"><i class="bi bi-download"></i> Download QR</a>
+      <a href="{% url 'reservations:scan' %}" class="btn btn-outline-primary btn-sm btn-pill"><i class="bi bi-qr-code-scan"></i> Scan a QR code</a>
+    </div>
+    <div class="mx-auto mt-4" style="max-width:520px">
+      <div class="tiny text-muted mb-1">QR code (no camera? copy this code and paste it on the Scan QR page)</div>
+      <div class="input-group input-group-sm">
+        <input type="text" id="qrCode" class="form-control font-monospace text-center" value="{{ qr_code }}" readonly onclick="this.select()" aria-label="QR code text">
+        <button type="button" id="copyQr" class="btn btn-outline-primary" data-no-loading="1"><i class="bi bi-clipboard"></i> Copy</button>
+      </div>
+    </div>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const input = document.getElementById('qrCode'), btn = document.getElementById('copyQr');
+  btn.onclick = () => {
+    const done = () => { btn.innerHTML = '<i class="bi bi-check2"></i> Copied'; setTimeout(() => btn.innerHTML = '<i class="bi bi-clipboard"></i> Copy', 1800); };
+    input.select();
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(input.value).then(done).catch(() => { document.execCommand('copy'); done(); });
+    else { document.execCommand('copy'); done(); }
+  };
+})();
+</script>
 {% endblock %}
