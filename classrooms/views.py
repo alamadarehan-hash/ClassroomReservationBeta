@@ -42,6 +42,7 @@ def browse(request):
             start_time__lt=end, end_time__gt=start).values('classroom')
         qs = qs.exclude(pk__in=busy)
     page, qs_str = paginate(request, qs.distinct(), 8)
+    _attach_schedule(page)
     return render(request, 'member/browse_rooms.html', {
         'page': page, 'qs': qs_str, 'f': g,
         'buildings': Building.objects.values_list('name', flat=True),
@@ -57,11 +58,36 @@ def room_info(request, pk):
         'description': r.description, 'facilities': [f.name for f in r.facilities.all()],
         'image': r.room_image.url if r.room_image else ''})
 
+def _attach_schedule(rooms, limit=3):
+    """Give each room `ongoing` (in use right now) and `upcoming` (next bookings) for the browse cards.
+    Finished / completed / cancelled / rejected reservations are never shown.
+    Pending requests are included because they also hold the slot. No user details are exposed."""
+    rooms = list(rooms)
+    if not rooms:
+        return
+    Reservation.objects.sync_completed()                 # approved + already ended  ->  completed
+    now = timezone.localtime()
+    today, t = now.date(), now.time()
+    candidates = Reservation.objects.filter(
+        classroom__in=rooms, status__in=['pending', 'approved'], reservation_date__gte=today,
+    ).order_by('reservation_date', 'start_time')
+    by_room = {r.pk: [] for r in rooms}
+    for res in candidates:
+        finished = res.reservation_date == today and res.end_time <= t     # already over today
+        if not finished:
+            by_room[res.classroom_id].append(res)
+    for r in rooms:
+        items = by_room[r.pk]
+        r.ongoing = next((x for x in items if x.reservation_date == today and x.start_time <= t < x.end_time), None)
+        rest = [x for x in items if x is not r.ongoing]
+        r.upcoming = rest[:limit]
+        r.upcoming_more = max(len(rest) - limit, 0)
+
 
 # ---------- Administrator ----------
 @admin_required
 def manage(request):
-    qs = Classroom.objects.prefetch_related('facilities')
+    qs = Classroom.objects.prefetch_related('facilities').order_by('pk')
     g = request.GET
     q = g.get('q', '').strip()
     if q:

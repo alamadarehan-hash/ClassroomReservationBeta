@@ -10,6 +10,7 @@ class User(AbstractUser):
         ADMIN = 'admin', 'Administrator'
 
     email = models.EmailField('email address', unique=True)
+    email_verified = models.BooleanField('email verified', default=False)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.STUDENT, db_index=True)
     department = models.CharField('Department / Course', max_length=120, blank=True)
     student_or_employee_id = models.CharField('Student / Employee ID', max_length=30, blank=True)
@@ -23,6 +24,8 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         if self.is_superuser:                 # createsuperuser always yields an administrator
             self.role = self.Role.ADMIN
+        if self.role == self.Role.ADMIN:      # administrators do not need to verify their email
+            self.email_verified = True
         super().save(*args, **kwargs)
 
     @property

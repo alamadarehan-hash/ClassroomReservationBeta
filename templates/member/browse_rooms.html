@@ -21,6 +21,17 @@
       <h2 class="h6 fw-bold mb-0">Room {{ room.room_number }}</h2><div class="tiny text-muted">{{ room.building }} · {{ room.get_room_type_display }}</div>
       <div class="tiny text-muted mt-1"><strong>Capacity: {{ room.capacity }} persons</strong><br>{{ room.facilities.all|join:", " }}</div>
       <div class="mt-2"><span class="status status-{{ room.status }}">{{ room.get_status_display }}</span></div>
+      <div class="mt-2">
+        {% if room.ongoing %}<span class="badge text-bg-danger"><i class="bi bi-circle-fill" style="font-size:.5rem"></i> In use now · until {{ room.ongoing.end_time|time:"g:i A" }}</span>
+        {% elif room.status == 'available' %}<span class="badge text-bg-success">Free right now</span>{% endif %}
+      </div>
+      <div class="text-start mt-2 p-2 rounded-3 bg-light w-100">
+        <div class="tiny fw-bold text-navy mb-1"><i class="bi bi-calendar-event"></i> Reserved schedule</div>
+        {% if room.ongoing %}<div class="tiny text-danger"><strong>Now:</strong> {{ room.ongoing.reservation_date|date:"M d" }}, {{ room.ongoing.start_time|time:"g:i A" }}–{{ room.ongoing.end_time|time:"g:i A" }}{% if room.ongoing.status == 'pending' %} <em>(pending)</em>{% endif %}</div>{% endif %}
+        {% for r in room.upcoming %}<div class="tiny text-muted">{{ r.reservation_date|date:"D, M d" }} · {{ r.start_time|time:"g:i A" }}–{{ r.end_time|time:"g:i A" }}{% if r.status == 'pending' %} <em>(pending)</em>{% endif %}</div>{% endfor %}
+        {% if room.upcoming_more %}<div class="tiny text-muted">+ {{ room.upcoming_more }} more</div>{% endif %}
+        {% if not room.ongoing and not room.upcoming %}<div class="tiny text-muted">No upcoming reservations.</div>{% endif %}
+      </div>
       <a href="{% url 'reservations:reserve' %}?room={{ room.pk }}" class="btn btn-navy btn-sm mt-auto align-self-center px-4">Reserve now</a>
     </div></div></div>
 {% empty %}<div class="col-12"><div class="card-x text-center text-muted py-5"><i class="bi bi-search fs-1"></i><p class="mb-0">No rooms match your filters.</p></div></div>

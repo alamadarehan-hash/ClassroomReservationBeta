@@ -1,5 +1,6 @@
 from django.core.validators import MinValueValidator
 from django.db import models
+from config.ids import ReuseFreeIdMixin
 
 
 class Facility(models.Model):
@@ -23,7 +24,7 @@ class Building(models.Model):
         return self.name
 
 
-class Classroom(models.Model):
+class Classroom(ReuseFreeIdMixin, models.Model):
     class RoomType(models.TextChoices):
         LECTURE = 'lecture', 'Lecture Room'
         COMPUTER = 'computer_lab', 'Computer Laboratory'

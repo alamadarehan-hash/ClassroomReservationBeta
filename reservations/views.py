@@ -16,6 +16,7 @@ from classrooms.models import Classroom
 from notifications.models import Notification as N
 from notifications.services import log_activity, notify
 from . import services
+from .emails import send_approval_email
 from .forms import AdminReservationForm, ReservationForm
 from .models import Reservation
 from .receipts import (build_receipt_pdf, check_receipt, qr_png_bytes, qr_svg_uri, read_token, receipt_filename,
@@ -65,7 +66,11 @@ def reserve(request):
 @member_required
 def my_reservations(request):
     Reservation.objects.sync_completed()
-    qs = filter_reservations(request, Reservation.objects.filter(user=request.user).select_related('classroom'))
+    # FIX: only show reservations made by the logged-in user
+    qs = filter_reservations(
+        request,
+        Reservation.objects.filter(user=request.user).select_related('classroom', 'user', 'reviewed_by')
+    ).order_by('pk')
     page, qs_str = paginate(request, qs, 10)
     return render(request, 'member/my_reservations.html', {
         'page': page, 'qs': qs_str, 'f': request.GET, 'statuses': S.choices})
@@ -182,8 +187,14 @@ def manage(request):
 def approve(request, pk):
     get_object_or_404(Reservation, pk=pk)
     try:
-        services.approve_reservation(pk, request.user)
-        messages.success(request, f'Reservation #{pk} approved.')
+        res = services.approve_reservation(pk, request.user)
+        sent = send_approval_email(res, _verify_url(request, res))
+        if sent:
+            messages.success(request, f'Reservation #{pk} approved. A confirmation email was sent to {res.user.email}.')
+        elif not res.user.email_verified:
+            messages.warning(request, f'Reservation #{pk} approved. No email was sent because {res.user.email} has not been verified yet.')
+        else:
+            messages.warning(request, f'Reservation #{pk} approved, but the confirmation email could not be sent.')
     except ValidationError as e:
         messages.error(request, ' '.join(e.messages))
     return redirect(safe_next(request, 'reservations:manage'))
@@ -222,8 +233,9 @@ def edit(request, pk):
 @require_POST
 def delete(request, pk):
     res = get_object_or_404(Reservation, pk=pk)
-    if res.status in (S.APPROVED, S.COMPLETED):         # keep the historical record
-        messages.error(request, 'Approved or completed reservations are kept for history. Cancel it instead.')
+    if res.status not in (S.PENDING, S.REJECTED):       # approved, completed and cancelled are kept as records
+        messages.error(request, 'Only pending or rejected reservations can be deleted. '
+                                'Approved, completed and cancelled reservations are kept as records.')
     else:
         log_activity(request.user, 'reservation_deleted', f'Deleted #{res.pk} ({res.get_status_display()})')
         res.delete()
@@ -238,7 +250,7 @@ def _safe_cell(v):
 
 @admin_required
 def export_csv(request):
-    qs = filter_reservations(request, Reservation.objects.select_related('classroom', 'user'))
+    qs = filter_reservations(request, Reservation.objects.select_related('classroom', 'user')).order_by('pk')
     resp = HttpResponse(content_type='text/csv')
     resp['Content-Disposition'] = 'attachment; filename="reservations.csv"'
     w = csv.writer(resp)

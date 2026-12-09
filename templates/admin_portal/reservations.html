@@ -30,7 +30,7 @@
         {% endif %}
         <button class="btn btn-outline-primary btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#view{{ r.pk }}">View</button>
         <a href="{% url 'reservations:edit' r.pk %}" class="btn btn-outline-secondary btn-sm btn-pill">Edit</a>
-        {% if r.status != 'approved' and r.status != 'completed' %}<button class="btn btn-outline-danger btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'reservations:delete' r.pk %}" data-title="Delete reservation" data-message="Permanently delete reservation #{{ r.pk }}?" data-ok="Delete">Delete</button>{% endif %}
+        {% if r.status == 'pending' or r.status == 'rejected' %}<button class="btn btn-outline-danger btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'reservations:delete' r.pk %}" data-title="Delete reservation" data-message="Permanently delete reservation #{{ r.pk }}?" data-ok="Delete">Delete</button>{% endif %}
       </td></tr>{% include 'partials/reservation_modal.html' with show_user=True %}
     {% empty %}<tr><td colspan="10" class="text-center text-muted py-5">No reservations found.</td></tr>{% endfor %}</tbody>
   </table></div>{% include 'partials/pagination.html' %}

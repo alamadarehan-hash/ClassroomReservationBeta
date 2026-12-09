@@ -68,7 +68,16 @@
     <form method="post" action="{% url 'logout' %}" class="logout">{% csrf_token %}<button data-no-loading="1"><i class="bi bi-box-arrow-right me-2"></i>Logout</button></form>
   </aside>
   <div class="backdrop" id="backdrop"></div>
-  <main class="content">{% block content %}{% endblock %}</main>
+    <main class="content">
+    {% if request.user.is_authenticated and not request.user.is_admin_role and not request.user.email_verified %}
+    <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 small" role="alert">
+      <span><i class="bi bi-envelope-exclamation me-1"></i>Your email <strong>{{ request.user.email }}</strong> is not verified yet, so reservation confirmations cannot be sent to you.</span>
+      <form method="post" action="{% url 'resend_verification' %}" class="m-0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-sm btn-warning" data-no-loading="1">Resend verification email</button></form>
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
 </div>
 {% endwith %}
 

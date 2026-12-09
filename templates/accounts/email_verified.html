@@ -1,0 +1,13 @@
+{% extends 'authentication/simple_base.html' %}
+{% block title %}Email verification{% endblock %}
+{% block heading %}{% if ok %}Email confirmed{% else %}Link not valid{% endif %}{% endblock %}
+{% block body %}
+{% if ok %}
+<p class="text-center text-muted"><i class="bi bi-check-circle-fill text-success fs-1 d-block mb-2"></i>Thank you! Your email address is verified. Reservation confirmations and receipts will now be sent to it.</p>
+{% else %}
+<p class="text-center text-muted"><i class="bi bi-x-circle-fill text-danger fs-1 d-block mb-2"></i>
+{% if problem == 'expired' %}This link has expired.{% else %}This link is not valid, or the email address on the account has changed.{% endif %}
+Sign in and use <strong>Resend verification email</strong> to get a new link.</p>
+{% endif %}
+<a href="{% url 'login' %}" class="btn btn-navy w-100">Go to login</a>
+{% endblock %}

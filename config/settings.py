@@ -97,3 +97,19 @@ if not DEBUG:   # DEBUG already exists in the generated settings
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
+
+
+# --- Email ---------------------------------------------------------------------------------------
+EMAIL_HOST_USER = 'alamadarehan@gmail.com'        # the Gmail that SENDS the emails
+EMAIL_HOST_PASSWORD = 'tqsyhwcjehdyccyw'
+
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = 'smtp.gmail.com'
+    EMAIL_PORT = 587
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 15
+    DEFAULT_FROM_EMAIL = f'Classroom Reservation <{EMAIL_HOST_USER}>'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+    DEFAULT_FROM_EMAIL = 'noreply@school.edu'

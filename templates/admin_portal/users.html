@@ -13,12 +13,17 @@
     <div class="col-md-4"><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="Search name, email or username"></div>
     <div class="col-6 col-md-2"><select name="role" class="form-select form-select-sm"><option value="">All roles</option>{% for v,l in roles %}<option value="{{ v }}" {% if f.role == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-2"><select name="status" class="form-select form-select-sm"><option value="">All status</option><option value="active" {% if f.status == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if f.status == 'inactive' %}selected{% endif %}>Inactive</option></select></div>
-    <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end"><button class="btn btn-light btn-sm">Filter</button><a href="{% url 'user_create' %}" class="btn btn-navy btn-sm"><i class="bi bi-plus-lg"></i> Add User</a></div>
+    <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end"><button class="btn btn-light btn-sm">Filter</button><button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#importCsvModal"><i class="bi bi-upload"></i> Upload CSV</button><a href="{% url 'user_create' %}" class="btn btn-navy btn-sm"><i class="bi bi-plus-lg"></i> Add User</a></div>
   </form>
   <div class="table-responsive"><table class="table app-table">
     <thead><tr><th>ID</th><th>User</th><th>Email</th><th>Username</th><th>Role</th><th>Dept / Course</th><th>Status</th><th>Action</th></tr></thead>
     <tbody>{% for u in page %}<tr>
-      <td>{{ u.pk }}</td><td class="fw-semibold">{{ u.display_name }}</td><td>{{ u.email }}</td><td>{{ u.username }}</td><td>{{ u.get_role_display }}</td><td>{{ u.department|default:"—" }}</td>
+      <td>{{ u.student_or_employee_id|default:"—" }}</td>
+      <td>{{ u.display_name }}</td>
+      <td>{{ u.email }}<br>{% if u.is_admin_role %}<span class="tiny text-muted">Verification not required</span>{% elif u.email_verified %}<span class="tiny text-success"><i class="bi bi-patch-check-fill"></i> Verified</span>{% else %}<span class="tiny text-danger"><i class="bi bi-exclamation-circle"></i> Not verified</span>{% endif %}</td>
+      <td>{{ u.username }}</td>
+      <td>{{ u.get_role_display }}</td>
+      <td>{{ u.department|default:"—" }}</td>
       <td><span class="status {% if u.is_active %}status-active">Active{% else %}status-inactive">Inactive{% endif %}</span></td>
       <td class="text-nowrap">
         <button class="btn btn-outline-primary btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#user{{ u.pk }}">View</button>
@@ -31,12 +36,28 @@
             data-title="Reset password" data-message="Email a secure password reset link to {{ u.email }}?" data-ok="Send link" data-variant="btn-primary">Reset</button>
         {% endif %}
       </td></tr>
-      <div class="modal fade" id="user{{ u.pk }}" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-        <div class="modal-header"><h5 class="modal-title">{{ u.display_name }}</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
-        <div class="modal-body"><dl class="row small mb-0"><dt class="col-4">Username</dt><dd class="col-8">{{ u.username }}</dd><dt class="col-4">Email</dt><dd class="col-8">{{ u.email }}</dd>
-          <dt class="col-4">Role</dt><dd class="col-8">{{ u.get_role_display }}</dd><dt class="col-4">ID No.</dt><dd class="col-8">{{ u.student_or_employee_id|default:"—" }}</dd>
-          <dt class="col-4">Dept / Course</dt><dd class="col-8">{{ u.department|default:"—" }}</dd><dt class="col-4">Joined</dt><dd class="col-8">{{ u.date_joined|date:"M d, Y" }}</dd></dl></div></div></div></div>
     {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No users found.</td></tr>{% endfor %}</tbody>
-  </table></div>{% include 'partials/pagination.html' %}
+  </table></div>
+  {% for u in page %}
+  <div class="modal fade" id="user{{ u.pk }}" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">{{ u.display_name }}</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body"><dl class="row small mb-0"><dt class="col-4">Username</dt><dd class="col-8">{{ u.username }}</dd><dt class="col-4">Email</dt><dd class="col-8">{{ u.email }}</dd>
+      <dt class="col-4">Role</dt><dd class="col-8">{{ u.get_role_display }}</dd><dt class="col-4">ID No.</dt><dd class="col-8">{{ u.student_or_employee_id|default:"—" }}</dd>
+      <dt class="col-4">Dept / Course</dt><dd class="col-8">{{ u.department|default:"—" }}</dd><dt class="col-4">Joined</dt><dd class="col-8">{{ u.date_joined|date:"M d, Y" }}</dd></dl></div></div></div></div>
+  {% endfor %}
+
+  <!-- Upload CSV modal (prototype) -->
+  <div class="modal fade" id="importCsvModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <form method="post" action="{% url 'user_csv_import' %}" enctype="multipart/form-data">{% csrf_token %}
+      <div class="modal-header"><h5 class="modal-title">Upload Users (CSV)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="file" name="csv_file" accept=".csv,text/csv" class="form-control mb-2" required>
+        <div class="small text-muted">Required columns: <code>username</code>, <code>email</code>. Optional: <code>first_name</code>, <code>last_name</code>, <code>role</code> (student/faculty), <code>department</code>, <code>student_or_employee_id</code>, <code>password</code>.
+          <a href="{% url 'user_csv_template' %}">Download sample CSV</a></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button><button class="btn btn-navy btn-sm"><i class="bi bi-upload"></i> Import</button></div>
+    </form></div></div></div>
+
+  {% include 'partials/pagination.html' %}
 </div>
 {% endblock %}
