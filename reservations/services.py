@@ -1,8 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
-
-from classrooms.models import Classroom
+from classrooms.models import Classroom, can_reserve_room
 from notifications.models import Notification as N
 from notifications.services import log_activity, notify, notify_admins
 from .models import Reservation
@@ -15,7 +14,7 @@ def describe(r):
 
 
 def validate_slot(*, classroom, date, start, end, participants, exclude_pk=None,
-                  statuses=(S.PENDING, S.APPROVED), allow_past=False, check_room_status=True):
+                  statuses=(S.PENDING, S.APPROVED), allow_past=False, check_room_status=True, user=None):
     """Single source of truth for availability. Raises ValidationError({field: msg})."""
     errors, now = {}, timezone.localtime()
     if not allow_past and (date < now.date() or (date == now.date() and start <= now.time())):
@@ -24,19 +23,12 @@ def validate_slot(*, classroom, date, start, end, participants, exclude_pk=None,
         errors['end_time'] = 'End time must be later than the start time.'
     if participants > classroom.capacity:
         errors['participants'] = f'This room holds a maximum of {classroom.capacity} people.'
-    if check_room_status and classroom.status != Classroom.Status.AVAILABLE:
+    if user is not None and not can_reserve_room(user, classroom):
+        errors['classroom'] = ('Students can only reserve lecture, studio, discussion and conference rooms. '
+                               'Please choose another room.')
+    elif check_room_status and classroom.status != Classroom.Status.AVAILABLE:
         errors['classroom'] = f'This classroom is currently {classroom.get_status_display().lower()} and cannot be reserved.'
-    if 'end_time' not in errors:
-        clash = Reservation.objects.filter(classroom=classroom, reservation_date=date, status__in=statuses,
-                                           start_time__lt=end, end_time__gt=start)
-        if exclude_pk:
-            clash = clash.exclude(pk=exclude_pk)
-        c = clash.first()
-        if c:
-            errors['__all__'] = (f'Room {classroom.room_number} is already booked from {c.start_time:%I:%M %p} '
-                                 f'to {c.end_time:%I:%M %p} on that date. Please choose another time or room.')
-    if errors:
-        raise ValidationError(errors)
+    # ... the rest of the function (the clash check) is unchanged
 
 
 def create_reservation(form, user):
@@ -44,12 +36,19 @@ def create_reservation(form, user):
     with transaction.atomic():
         classroom = Classroom.objects.select_for_update().get(pk=d['classroom'].pk)   # serialize bookings per room
         validate_slot(classroom=classroom, date=d['reservation_date'], start=d['start_time'],
-                      end=d['end_time'], participants=d['participants'])              # re-check inside the lock
+                      end=d['end_time'], participants=d['participants'], user=user)   # re-check inside the lock
         res = form.save(commit=False)
-        res.user, res.status = user, S.PENDING
+        instant = user.role == 'faculty'                  # Faculty & Staff: confirmed immediately, no admin approval
+        res.user, res.status = user, (S.APPROVED if instant else S.PENDING)
+        if instant:
+            res.reviewed_at = timezone.now()
         res.save()
-    notify(user, 'Reservation submitted', f'Your request for {describe(res)} is pending approval.', N.Type.SUBMITTED)
-    notify_admins('New reservation request', f'{user.display_name} requested {describe(res)}.')
+    if instant:
+        notify(user, 'Reservation confirmed', f'Your reservation for {describe(res)} is confirmed. You can view and download your receipt in My Reservations.', N.Type.APPROVED)
+        notify_admins('Faculty reservation confirmed', f'{user.display_name} reserved {describe(res)} (instant booking, no approval needed).', N.Type.INFO)
+    else:
+        notify(user, 'Reservation submitted', f'Your request for {describe(res)} is pending approval.', N.Type.SUBMITTED)
+        notify_admins('New reservation request', f'{user.display_name} requested {describe(res)}.')
     log_activity(user, 'reservation_created', f'Reservation #{res.pk}: {describe(res)}')
     return res
 

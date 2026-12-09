@@ -30,6 +30,7 @@ class Classroom(ReuseFreeIdMixin, models.Model):
         COMPUTER = 'computer_lab', 'Computer Laboratory'
         SCIENCE = 'science_lab', 'Science Laboratory'
         DISCUSSION = 'discussion', 'Discussion Room'
+        STUDIO = 'studio', 'Studio Room'
         MULTIMEDIA = 'multimedia', 'Multimedia Room'
         CONFERENCE = 'conference', 'Conference Room'
 
@@ -59,3 +60,19 @@ class Classroom(ReuseFreeIdMixin, models.Model):
 
     def __str__(self):
         return f'Room {self.room_number} – {self.building}'
+
+
+# ---------- Role-based room access ----------
+# Students may only reserve these room types. Faculty & Staff (and admins) may reserve every type.
+STUDENT_ROOM_TYPES = (Classroom.RoomType.LECTURE, Classroom.RoomType.STUDIO,
+                      Classroom.RoomType.DISCUSSION, Classroom.RoomType.CONFERENCE)
+
+
+def room_types_for(user):
+    """Room types this user may reserve, or None when every type is allowed."""
+    return STUDENT_ROOM_TYPES if getattr(user, 'role', None) == 'student' else None
+
+
+def can_reserve_room(user, room):
+    allowed = room_types_for(user)
+    return allowed is None or room.room_type in allowed

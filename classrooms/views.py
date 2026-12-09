@@ -5,7 +5,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from datetime import time
-
 from accounts.decorators import admin_required, member_required
 from accounts.utils import paginate, safe_date
 from notifications.services import log_activity
@@ -14,19 +13,22 @@ from django.utils.dateparse import parse_time
 from django.utils.dateparse import parse_date
 from accounts.utils import safe_next
 from .forms import BuildingRoomForm, BuildingForm, ClassroomForm
-from .models import Building, Classroom, Facility
+from .models import Building, Classroom, Facility, room_types_for
 
 
 @member_required
 def browse(request):
     qs = Classroom.objects.filter(status=Classroom.Status.AVAILABLE).prefetch_related('facilities')
+    allowed = room_types_for(request.user)          # students only see the room types they may reserve
+    if allowed:
+        qs = qs.filter(room_type__in=allowed)
     g = request.GET
     q, building, rtype = g.get('q', '').strip(), g.get('building', ''), g.get('type', '')
     if q:
         qs = qs.filter(room_number__icontains=q)
     if building:
         qs = qs.filter(building__name=building)
-    if rtype in Classroom.RoomType.values:
+    if rtype in Classroom.RoomType.values and (not allowed or rtype in allowed):
         qs = qs.filter(room_type=rtype)
     if g.get('capacity', '').isdigit():
         qs = qs.filter(capacity__gte=int(g['capacity']))
@@ -46,8 +48,8 @@ def browse(request):
     return render(request, 'member/browse_rooms.html', {
         'page': page, 'qs': qs_str, 'f': g,
         'buildings': Building.objects.values_list('name', flat=True),
-        'types': Classroom.RoomType.choices, 'facilities': Facility.objects.all(), 'selected': selected})
-
+        'types': [(v, l) for v, l in Classroom.RoomType.choices if not allowed or v in allowed],
+        'facilities': Facility.objects.all(), 'selected': selected})
 
 @member_required
 def room_info(request, pk):
@@ -172,7 +174,11 @@ def building_rooms(request, pk):
     """AJAX: the rooms of one building and whether each is available, occupied or under maintenance."""
     b = get_object_or_404(Building, pk=pk)
     g = request.GET
-    states = room_states(b.rooms.order_by('room_number'), parse_date(g.get('date') or ''),
+    rooms = b.rooms.order_by('room_number')
+    allowed = room_types_for(request.user)
+    if allowed:
+        rooms = rooms.filter(room_type__in=allowed)
+    states = room_states(rooms, parse_date(g.get('date') or ''),
                          parse_time(g.get('start') or ''), parse_time(g.get('end') or ''))
     return JsonResponse({'building': b.name, 'rooms': [
         {'id': r.pk, 'number': r.room_number, 'state': state, 'capacity': r.capacity,

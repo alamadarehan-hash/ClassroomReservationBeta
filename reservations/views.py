@@ -9,10 +9,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
 from django.views.decorators.http import require_POST
-
 from accounts.decorators import admin_required, member_required, role_required
 from accounts.utils import paginate, safe_date, safe_next
-from classrooms.models import Classroom
+from classrooms.models import Classroom, room_types_for
 from notifications.models import Notification as N
 from notifications.services import log_activity, notify
 from . import services
@@ -48,19 +47,29 @@ def filter_reservations(request, qs):
 @member_required
 def reserve(request):
     initial = {}
+    allowed = room_types_for(request.user)
+    instant = request.user.role == 'faculty'          # faculty bookings are confirmed immediately
     room_id = request.GET.get('room', '')
     room = Classroom.objects.filter(pk=room_id, status='available').first() if room_id.isdigit() else None
+    if room and allowed and room.room_type not in allowed:
+        room = None
     if room:
         initial['classroom'], initial['building'] = room.pk, room.building_id
-    form = ReservationForm(request.POST or None, initial=initial)
+    form = ReservationForm(request.POST or None, initial=initial, user=request.user)
     if request.method == 'POST' and form.is_valid():
         try:
             res = services.create_reservation(form, request.user)
-            messages.success(request, f'Reservation #{res.pk} submitted. It is now pending approval.')
+            if res.status == S.APPROVED:
+                sent = send_approval_email(res, _verify_url(request, res))
+                messages.success(request, f'Reservation #{res.pk} confirmed. No approval needed.'
+                                          + (' A confirmation email with your receipt was sent.' if sent else ''))
+            else:
+                messages.success(request, f'Reservation #{res.pk} submitted. It is now pending approval.')
             return redirect('reservations:mine')
         except ValidationError as e:
             form.add_error(None, e)
-    return render(request, 'member/reserve.html', {'form': form})
+    labels = [l for v, l in Classroom.RoomType.choices if allowed and v in allowed]
+    return render(request, 'member/reserve.html', {'form': form, 'instant': instant, 'allowed_labels': labels})
 
 
 @member_required
@@ -162,7 +171,7 @@ def check_availability(request):
     except (KeyError, ValueError, Classroom.DoesNotExist):
         return JsonResponse({'available': None, 'message': ''})
     try:
-        services.validate_slot(classroom=room, date=d, start=s, end=e, participants=n)
+            services.validate_slot(classroom=room, date=d, start=s, end=e, participants=n, user=request.user)
     except ValidationError as err:
         return JsonResponse({'available': False, 'message': ' '.join(err.messages)})
     return JsonResponse({'available': True, 'message': 'This time slot is available. You can submit your request.'})

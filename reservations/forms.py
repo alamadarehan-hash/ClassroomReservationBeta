@@ -28,7 +28,8 @@ class ReservationForm(BootstrapMixin, forms.ModelForm):
         widgets = {**_widgets(), 'classroom': forms.HiddenInput()}
         labels = {'classroom': 'Classroom', 'purpose': 'Purpose of reservation'}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user 
         super().__init__(*args, **kwargs)
         self.fields['building'].queryset = Building.objects.all()
         self.fields['building'].label = 'Select building'
@@ -40,7 +41,7 @@ class ReservationForm(BootstrapMixin, forms.ModelForm):
         c = super().clean()
         if all(c.get(k) is not None for k in ('classroom', 'reservation_date', 'start_time', 'end_time', 'participants')):
             validate_slot(classroom=c['classroom'], date=c['reservation_date'], start=c['start_time'],
-                          end=c['end_time'], participants=c['participants'])
+                          end=c['end_time'], participants=c['participants'], user=self.user)
         if c.get('building') and c.get('classroom') and c['classroom'].building_id != c['building'].pk:
             self.add_error('classroom', 'The selected room does not belong to the selected building.')
         return c

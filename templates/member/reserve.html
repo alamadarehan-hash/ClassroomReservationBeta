@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}Reserve{% endblock %}
 {% block content %}
-<h1 class="page-title">Reservation Request</h1><p class="page-sub">Book an available classroom for your activity.</p>
-<div class="row g-3">
+<h1 class="page-title">Reservation Request</h1><p class="page-sub">Book an available classroom for your activity.{% if instant %} As Faculty &amp; Staff, your reservation is confirmed instantly, with no admin approval needed.{% endif %}</p>
+{% if allowed_labels %}<div class="alert alert-info small py-2">Students can reserve: {{ allowed_labels|join:", " }}.</div>{% endif %}<div class="row g-3">
   <div class="col-lg-7"><div class="card-x">
     <form method="post" id="reserveForm" novalidate data-check-url="{% url 'reservations:check' %}" data-info-url="{% url 'classrooms:info' 0 %}" data-rooms-url="{% url 'classrooms:building_rooms' 0 %}">
       {% csrf_token %}{% include 'partials/form_errors.html' %}
@@ -18,8 +18,7 @@
       </div>
       {% if form.classroom.errors %}<div class="text-danger small mt-2">{% for e in form.classroom.errors %}{{ e }} {% endfor %}</div>{% endif %}
       <div id="availability" class="alert d-none mt-3 mb-0"></div>
-      <div class="mt-4 d-flex gap-2"><button class="btn btn-navy px-4">Submit request</button><a href="{% url 'classrooms:browse' %}" class="btn btn-light">Browse rooms</a></div>
-    </form></div></div>
+        <button class="btn btn-navy px-4">{% if instant %}Reserve now{% else %}Submit request{% endif %}</button>    </form></div></div>
   <div class="col-lg-5"><div class="card-x" id="roomPanel">
     <h2 class="h6 fw-bold mb-3" id="rpTitle">Select a building</h2>
     <div id="rpEmpty" class="text-muted small">Choose a building to see its classrooms and which ones are available.</div>
