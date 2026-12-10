@@ -28,7 +28,7 @@ a{color:var(--blue)} .text-navy{color:var(--navy)} .tiny{font-size:.72rem}
 .stat .ico{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:1.3rem;flex:none}
 .stat .num{font-size:2rem;font-weight:700;line-height:1}.stat .lbl{font-size:.78rem;color:#6b7a90}
 .ico-blue{background:#dbe8fb;color:var(--blue)}.ico-green{background:#d5f5e3;color:#12803c}
-.ico-orange{background:#ffe6c7;color:#c76b00}.ico-purple{background:#e7ddfb;color:#6b3fc4}
+.ico-orange{background:#ffe6c7;color:#c76b00}.ico-purple{background:#e7ddfb;color:#6b3fc4}.ico-red{background:#fde0e0;color:#c62828}
 .btn-navy{background:var(--navy);color:#fff;border:0;border-radius:999px;padding:.4rem 1rem}
 .btn-navy:hover{background:var(--blue);color:#fff}
 .btn-green{background:#12b76a;color:#fff;border:0;border-radius:999px}.btn-green:hover{background:#0e9a59;color:#fff}

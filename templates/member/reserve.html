@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
+{% block live %}data-live="event"{% endblock %}
 {% block title %}Reserve{% endblock %}
 {% block content %}
 <h1 class="page-title">Reservation Request</h1><p class="page-sub">Book an available classroom for your activity.{% if instant %} As Faculty &amp; Staff, your reservation is confirmed instantly, with no admin approval needed.{% endif %}</p>
-{% if allowed_labels %}<div class="alert alert-info small py-2">Students can reserve: {{ allowed_labels|join:", " }}.</div>{% endif %}<div class="row g-3">
+{% if allowed_labels %}<div class="alert alert-info small py-2">Students can reserve: {{ allowed_labels|join:", " }}.</div>{% endif %}
+<div class="row g-3">
   <div class="col-lg-7"><div class="card-x">
     <form method="post" id="reserveForm" novalidate data-check-url="{% url 'reservations:check' %}" data-info-url="{% url 'classrooms:info' 0 %}" data-rooms-url="{% url 'classrooms:building_rooms' 0 %}">
       {% csrf_token %}{% include 'partials/form_errors.html' %}
@@ -18,7 +20,8 @@
       </div>
       {% if form.classroom.errors %}<div class="text-danger small mt-2">{% for e in form.classroom.errors %}{{ e }} {% endfor %}</div>{% endif %}
       <div id="availability" class="alert d-none mt-3 mb-0"></div>
-        <button class="btn btn-navy px-4">{% if instant %}Reserve now{% else %}Submit request{% endif %}</button>    </form></div></div>
+      <div class="mt-4 d-flex gap-2"><button class="btn btn-navy px-4">{% if instant %}Reserve now{% else %}Submit request{% endif %}</button><a href="{% url 'classrooms:browse' %}" class="btn btn-light">Browse rooms</a></div>
+    </form></div></div>
   <div class="col-lg-5"><div class="card-x" id="roomPanel">
     <h2 class="h6 fw-bold mb-3" id="rpTitle">Select a building</h2>
     <div id="rpEmpty" class="text-muted small">Choose a building to see its classrooms and which ones are available.</div>
@@ -42,17 +45,37 @@
   const f = document.getElementById('reserveForm'), box = document.getElementById('availability');
   const el = n => f.querySelector(`[name=${n}]`), $ = id => document.getElementById(id);
   const LABEL = {available: 'Available', occupied: 'Occupied', maintenance: 'Under maintenance'};
+  const MIN_MINUTES = 30;
   let timer;
 
+  const say = (text, cls) => { box.className = 'alert mt-3 mb-0 ' + cls; box.textContent = text; };
+  const toMin = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
+  // Quick checks in the browser (the server repeats them, so they cannot be skipped)
+  function localProblem() {
+    const d = el('reservation_date').value, s = el('start_time').value, e = el('end_time').value;
+    if (!d || !s) return '';
+    const now = new Date(), p = n => String(n).padStart(2, '0');
+    const today = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+    if (d < today || (d === today && s <= `${p(now.getHours())}:${p(now.getMinutes())}`))
+      return 'You cannot reserve a date or time that has already passed.';
+    if (!e) return '';
+    const mins = toMin(e) - toMin(s);
+    if (mins <= 0) return 'End time must be later than the start time.';
+    if (mins < MIN_MINUTES) return `The minimum reservation time is ${MIN_MINUTES} minutes.`;
+    return '';
+  }
+
   async function check() {
+    const bad = localProblem();
+    if (bad) { say(bad, 'alert-warning'); return; }
     if (!['classroom', 'reservation_date', 'start_time', 'end_time'].every(n => el(n).value)) { box.classList.add('d-none'); return; }
     const p = new URLSearchParams({room: el('classroom').value, date: el('reservation_date').value,
       start: el('start_time').value, end: el('end_time').value, participants: el('participants').value || 1});
     try {
       const d = await (await fetch(f.dataset.checkUrl + '?' + p)).json();
       if (d.available === null) { box.classList.add('d-none'); return; }
-      box.className = 'alert mt-3 mb-0 ' + (d.available ? 'alert-success' : 'alert-warning');
-      box.textContent = d.message;
+      say(d.message, d.available ? 'alert-success' : 'alert-warning');
     } catch (e) {}
   }
 
@@ -74,8 +97,8 @@
     showRoom(); check();
   }
 
-  // Step 2: show the chosen building's rooms. Occupied is worked out for the picked date/time
-  // (or for right now until a date and time are chosen).
+  // Show the chosen building's rooms. This runs the moment a building is picked, no date needed.
+  // Occupied is worked out for the picked date/time, or for right now until a date and time are chosen.
   async function loadRooms() {
     const b = el('building').value, grid = $('rpGrid');
     $('rpNone').classList.add('d-none');
@@ -86,6 +109,7 @@
     const p = new URLSearchParams({date: el('reservation_date').value, start: el('start_time').value, end: el('end_time').value});
     let d;
     try { d = await (await fetch(f.dataset.roomsUrl.replace('/0/', '/' + b + '/') + '?' + p)).json(); } catch (e) { return; }
+    if (el('building').value !== b) return;                 // the person picked another building meanwhile
     $('rpTitle').textContent = d.building + ' - Classrooms';
     $('rpEmpty').classList.add('d-none');
     grid.innerHTML = '';
@@ -109,11 +133,23 @@
     else if (current) showRoom();
   }
 
-  f.addEventListener('input', e => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (e.target.name !== 'building') { loadRooms(); } check(); }, 350);
+  // 1) Picking a building shows its rooms immediately.
+  el('building').addEventListener('change', () => {
+    el('classroom').value = ''; $('pvBody').classList.add('d-none');
+    loadRooms(); check();
   });
-  el('building').addEventListener('change', () => { el('classroom').value = ''; $('pvBody').classList.add('d-none'); loadRooms(); check(); });
+  // 2) Changing date / time / people re-checks the slot (and which rooms are free for it).
+  f.addEventListener('input', e => {
+    if (e.target.name === 'building') return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { loadRooms(); check(); }, 350);
+  });
+  // 3) Never send a past time or a booking shorter than 30 minutes (the server checks too).
+  f.addEventListener('submit', e => {
+    const bad = localProblem();
+    if (bad) { e.preventDefault(); e.stopImmediatePropagation(); say(bad, 'alert-danger'); box.scrollIntoView({block: 'center'}); }
+  }, true);
+  document.addEventListener('live:update', () => { loadRooms(); check(); });   // someone else booked / a minute passed
   loadRooms(); check();
 })();
 </script>

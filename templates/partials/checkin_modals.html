@@ -1,0 +1,39 @@
+{% if r.can_check_in %}
+<div class="modal fade" id="checkin{{ r.pk }}" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form method="post" action="{% url 'reservations:check_in' r.pk %}" class="modal-content text-center border-0 shadow">
+  {% csrf_token %}
+  <div class="modal-body p-4">
+    <div class="rounded-circle bg-success-subtle text-success d-inline-flex align-items-center justify-content-center mb-3" style="width:72px;height:72px"><i class="bi bi-box-arrow-in-right fs-1"></i></div>
+    <h5 class="fw-bold mb-1">Confirm arrival</h5>
+    <p class="text-muted small mb-3">Please confirm that you are at the room now. The administrator will be notified that you have arrived.</p>
+    <div class="text-start rounded-3 bg-light p-3 small mb-1">
+      <div class="d-flex justify-content-between"><span class="text-muted">Room</span><strong>Room {{ r.classroom.room_number }} · {{ r.classroom.building }}</strong></div>
+      <div class="d-flex justify-content-between"><span class="text-muted">Date</span><strong>{{ r.reservation_date|date:"D, M d, Y" }}</strong></div>
+      <div class="d-flex justify-content-between"><span class="text-muted">Time</span><strong>{{ r.start_time|time:"g:i A" }} – {{ r.end_time|time:"g:i A" }}</strong></div>
+      <div class="d-flex justify-content-between"><span class="text-muted">Purpose</span><strong>{{ r.purpose|truncatechars:30 }}</strong></div>
+    </div>
+  </div>
+  <div class="modal-footer border-0 justify-content-center pt-0 pb-4 gap-2">
+    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal" data-no-loading="1">Not yet</button>
+    <button class="btn btn-success px-4"><i class="bi bi-check-lg"></i> Yes, I have arrived</button>
+  </div>
+</form></div></div>
+{% endif %}
+{% if r.can_check_out %}
+<div class="modal fade" id="checkout{{ r.pk }}" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><form method="post" action="{% url 'reservations:check_out' r.pk %}" class="modal-content text-center border-0 shadow">
+  {% csrf_token %}
+  <div class="modal-body p-4">
+    <div class="rounded-circle bg-danger-subtle text-danger d-inline-flex align-items-center justify-content-center mb-3" style="width:72px;height:72px"><i class="bi bi-box-arrow-right fs-1"></i></div>
+    <h5 class="fw-bold mb-1">Confirm exit</h5>
+    <p class="text-muted small mb-3">Please make sure you have tidied up and taken your belongings. The administrator will be notified that you have left, and the room becomes available again.</p>
+    <div class="text-start rounded-3 bg-light p-3 small mb-1">
+      <div class="d-flex justify-content-between"><span class="text-muted">Room</span><strong>Room {{ r.classroom.room_number }} · {{ r.classroom.building }}</strong></div>
+      <div class="d-flex justify-content-between"><span class="text-muted">Reserved until</span><strong>{{ r.end_time|time:"g:i A" }}</strong></div>
+      {% if r.checked_in_at %}<div class="d-flex justify-content-between"><span class="text-muted">Arrived</span><strong>{{ r.checked_in_at|time:"g:i A" }}</strong></div>{% endif %}
+    </div>
+  </div>
+  <div class="modal-footer border-0 justify-content-center pt-0 pb-4 gap-2">
+    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal" data-no-loading="1">Stay</button>
+    <button class="btn btn-danger px-4"><i class="bi bi-check-lg"></i> Yes, I am exiting</button>
+  </div>
+</form></div></div>
+{% endif %}

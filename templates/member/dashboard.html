@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+{{ quick_cards|json_script:"quickCards" }}
 <h1 class="page-title">Welcome, {{ request.user.first_name|default:request.user.username }}!</h1>
 <p class="page-sub">Here's what's happening with your classroom reservations.</p>
+{% for c in quick_cards %}<div class="card-x d-flex flex-wrap align-items-center gap-3 mb-3 border-start border-4 {% if c.kind == 'exit' %}border-danger{% else %}border-success{% endif %}"><span class="ico {% if c.kind == 'exit' %}ico-red{% else %}ico-green{% endif %}"><i class="bi {% if c.kind == 'exit' %}bi-box-arrow-right{% else %}bi-box-arrow-in-right{% endif %}"></i></span><div class="flex-grow-1"><div class="fw-bold">{% if c.kind == 'exit' %}You are in {{ c.room }} · {{ c.building }}{% else %}Your reservation has started{% endif %}</div><div class="small text-muted">{% if c.kind == 'exit' %}Your time ends at {{ c.end }} (about {{ c.mins_left }} min left). Press Exit when you leave.{% else %}{{ c.room }} · {{ c.building }}, {{ c.time }}. Press Arrive once you are at the room.{% endif %}</div></div><button type="button" class="btn {% if c.kind == 'exit' %}btn-danger{% else %}btn-success{% endif %} fw-semibold" data-reopen-card="{{ forloop.counter0 }}">{% if c.kind == 'exit' %}<i class="bi bi-box-arrow-right"></i> Exit{% else %}<i class="bi bi-box-arrow-in-right"></i> Arrive{% endif %}</button></div>{% endfor %}
 <div class="row g-3 mb-3">
   <div class="col-6 col-xl-3"><div class="card-x stat"><span class="ico ico-blue"><i class="bi bi-calendar3"></i></span><div><div class="num">{{ total }}</div><div class="lbl">My Reservations</div></div></div></div>
   <div class="col-6 col-xl-3"><div class="card-x stat"><span class="ico ico-green"><i class="bi bi-check-circle"></i></span><div><div class="num">{{ upcoming_count }}</div><div class="lbl">Upcoming</div></div></div></div>

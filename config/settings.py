@@ -15,11 +15,23 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 INSTALLED_APPS = [
-    'django.contrib.admin', 'django.contrib.auth', 'django.contrib.contenttypes',
-    'django.contrib.sessions', 'django.contrib.messages', 'django.contrib.staticfiles',
-    'accounts', 'classrooms', 'reservations', 'notifications', 'dashboard',
-]
+    'daphne',
+    'channels',
 
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+
+    # Your existing applications
+    'accounts',
+    'classrooms',
+    'reservations',
+    'notifications',
+]
+ASGI_APPLICATION = "config.asgi.application"
 AUTH_USER_MODEL = 'accounts.User'          # MUST be set before the first migrate
 AUTHENTICATION_BACKENDS = ['accounts.backends.EmailOrUsernameBackend']
 

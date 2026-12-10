@@ -12,6 +12,7 @@ from accounts.decorators import admin_required, member_required
 from classrooms.models import Classroom
 from notifications.models import ActivityLog
 from reservations.models import Reservation
+from reservations.views import _popup
 
 R = Reservation.Status
 
@@ -31,11 +32,22 @@ def user_dashboard(request):
     ctx = {
         'total': mine.count(),
         'upcoming_count': upcoming.count(),
+        # Ongoing = the person has pressed Arrive and not exited yet (a booking nobody arrived for is not ongoing)
         'ongoing': mine.filter(status=R.APPROVED, reservation_date=now.date(),
-                               start_time__lte=now.time(), end_time__gt=now.time()).count(),
+                               start_time__lte=now.time(), end_time__gt=now.time(),
+                               checked_in_at__isnull=False, checked_out_at__isnull=True).count(),
         'cancelled': mine.filter(status=R.CANCELLED).count(),
         'upcoming': upcoming.select_related('classroom').order_by('reservation_date', 'start_time')[:5],
     }
+    # Quick Actions: re-open the Arrive / Exit card whenever it applies (no need to hunt for the button)
+    today_res = mine.filter(status=R.APPROVED, reservation_date=now.date()).select_related('classroom')
+    cards = []
+    for r in today_res:
+        if r.can_check_in:
+            p = _popup(r); p['kind'] = 'ready'; cards.append(p)
+        elif r.can_check_out:
+            p = _popup(r); p['kind'] = 'exit'; cards.append(p)
+    ctx['quick_cards'] = cards
     return render(request, 'member/dashboard.html', ctx)
 
 

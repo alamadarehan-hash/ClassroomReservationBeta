@@ -6,7 +6,7 @@ from django.utils import timezone
 from notifications.models import Notification as N
 from notifications.services import notify
 from reservations.models import Reservation
-from reservations.services import describe
+from reservations.services import auto_reject_no_shows, describe, send_checkout_warnings
 
 
 class Command(BaseCommand):
@@ -25,4 +25,6 @@ class Command(BaseCommand):
                 r.reminder_sent = True
                 r.save(update_fields=['reminder_sent'])
                 sent += 1
-        self.stdout.write(self.style.SUCCESS(f'{sent} reminder(s) sent.'))
+        warned = send_checkout_warnings(force=True)
+        rejected = auto_reject_no_shows(force=True)
+        self.stdout.write(self.style.SUCCESS(f'{sent} reminder(s) sent, {warned} exit warning(s) sent, {rejected} no-show(s) auto-rejected.'))

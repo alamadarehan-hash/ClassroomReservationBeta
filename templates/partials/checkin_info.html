@@ -1,0 +1,1 @@
+{% if r.checked_out_at %}<div class="tiny text-muted"><i class="bi bi-box-arrow-right"></i> Exited {{ r.checked_out_at|time:"g:i A" }}</div>{% elif r.checked_in_at %}<div class="tiny text-success fw-semibold"><i class="bi bi-person-check-fill"></i> Arrived {{ r.checked_in_at|time:"g:i A" }}</div>{% endif %}

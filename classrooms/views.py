@@ -40,7 +40,7 @@ def browse(request):
         start = parse_time(g.get('from') or '') or time.min
         end = parse_time(g.get('to') or '') or time.max
         busy = Reservation.objects.filter(
-            reservation_date=day, status__in=['pending', 'approved'],
+            reservation_date=day, status__in=['pending', 'approved'], checked_out_at__isnull=True,
             start_time__lt=end, end_time__gt=start).values('classroom')
         qs = qs.exclude(pk__in=busy)
     page, qs_str = paginate(request, qs.distinct(), 8)
@@ -71,7 +71,7 @@ def _attach_schedule(rooms, limit=3):
     now = timezone.localtime()
     today, t = now.date(), now.time()
     candidates = Reservation.objects.filter(
-        classroom__in=rooms, status__in=['pending', 'approved'], reservation_date__gte=today,
+        classroom__in=rooms, status__in=['pending', 'approved'], reservation_date__gte=today, checked_out_at__isnull=True,
     ).order_by('reservation_date', 'start_time')
     by_room = {r.pk: [] for r in rooms}
     for res in candidates:
@@ -80,8 +80,11 @@ def _attach_schedule(rooms, limit=3):
             by_room[res.classroom_id].append(res)
     for r in rooms:
         items = by_room[r.pk]
-        r.ongoing = next((x for x in items if x.reservation_date == today and x.start_time <= t < x.end_time), None)
-        rest = [x for x in items if x is not r.ongoing]
+        now_items = [x for x in items if x.reservation_date == today and x.start_time <= t < x.end_time]
+        # "In use" only once the person has pressed Arrive; a booking nobody has confirmed yet is just reserved
+        r.ongoing = next((x for x in now_items if x.checked_in_at), None)
+        r.reserved_now = None if r.ongoing else next(iter(now_items), None)
+        rest = [x for x in items if x is not r.ongoing and x is not r.reserved_now]
         r.upcoming = rest[:limit]
         r.upcoming_more = max(len(rest) - limit, 0)
 
@@ -103,7 +106,8 @@ def manage(request):
     now = timezone.localtime()
     occupied = Reservation.objects.filter(
         status='approved', reservation_date=now.date(),
-        start_time__lte=now.time(), end_time__gt=now.time()).values('classroom').distinct().count()
+        start_time__lte=now.time(), end_time__gt=now.time(),
+        checked_in_at__isnull=False, checked_out_at__isnull=True).values('classroom').distinct().count()   # only people who pressed Arrive
     stats = Classroom.objects.aggregate(
         total=Count('id'), available=Count('id', filter=Q(status='available')),
         maintenance=Count('id', filter=Q(status='maintenance')))
@@ -151,11 +155,11 @@ def room_states(rooms, day=None, start=None, end=None):
     reservations.services.validate_slot); otherwise they are checked against right now."""
     if day and start and end and end > start:
         clash = Reservation.objects.filter(reservation_date=day, status__in=['pending', 'approved'],
-                                           start_time__lt=end, end_time__gt=start)
+                                           checked_out_at__isnull=True, start_time__lt=end, end_time__gt=start)
     else:
         now = timezone.localtime()
         clash = Reservation.objects.filter(reservation_date=now.date(), status__in=['pending', 'approved'],
-                                           start_time__lte=now.time(), end_time__gt=now.time())
+                                           checked_out_at__isnull=True, start_time__lte=now.time(), end_time__gt=now.time())
     busy = set(clash.values_list('classroom_id', flat=True))
     out = []
     for r in rooms:

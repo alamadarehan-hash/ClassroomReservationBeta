@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from accounts.forms import BootstrapMixin
 from classrooms.models import Building, Classroom
-from .models import Reservation
+from .models import REJECTION_REASONS, Reservation
 from .services import S, validate_slot
 
 DATE = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
@@ -29,7 +29,7 @@ class ReservationForm(BootstrapMixin, forms.ModelForm):
         labels = {'classroom': 'Classroom', 'purpose': 'Purpose of reservation'}
 
     def __init__(self, *args, user=None, **kwargs):
-        self.user = user 
+        self.user = user
         super().__init__(*args, **kwargs)
         self.fields['building'].queryset = Building.objects.all()
         self.fields['building'].label = 'Select building'
@@ -48,11 +48,21 @@ class ReservationForm(BootstrapMixin, forms.ModelForm):
 
 
 class AdminReservationForm(BootstrapMixin, forms.ModelForm):
+    rejection_reason = forms.ChoiceField(required=False, label='Rejection reason')
+
     class Meta:
         model = Reservation
         fields = ('classroom', 'reservation_date', 'start_time', 'end_time', 'purpose',
                   'participants', 'additional_notes', 'status', 'rejection_reason')
-        widgets = {**_widgets(), 'rejection_reason': forms.Textarea(attrs={'rows': 2})}
+        widgets = _widgets()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = [('', '— Select a reason —')] + [(r, r) for r in REJECTION_REASONS]
+        old = self.instance.rejection_reason if self.instance and self.instance.pk else ''
+        if old and old not in REJECTION_REASONS:          # keep reasons written before the dropdown existed
+            choices.append((old, old))
+        self.fields['rejection_reason'].choices = choices
 
     def clean(self):
         c = super().clean()

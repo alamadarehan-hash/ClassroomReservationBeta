@@ -10,6 +10,8 @@
     <dt class="col-4">Participants</dt><dd class="col-8">{{ r.participants }}</dd>
     <dt class="col-4">Notes</dt><dd class="col-8">{{ r.additional_notes|default:"—" }}</dd>
     {% if r.rejection_reason %}<dt class="col-4 text-danger">Rejection reason</dt><dd class="col-8">{{ r.rejection_reason }}</dd>{% endif %}
+    {% if r.checked_in_at %}<dt class="col-4">Arrived</dt><dd class="col-8">{{ r.checked_in_at|date:"M d, Y h:i A" }}</dd>{% endif %}
+    {% if r.checked_out_at %}<dt class="col-4">Exited</dt><dd class="col-8">{{ r.checked_out_at|date:"M d, Y h:i A" }}</dd>{% endif %}
     {% if r.reviewed_by %}<dt class="col-4">Reviewed by</dt><dd class="col-8">{{ r.reviewed_by.display_name }} · {{ r.reviewed_at|date:"M d, Y h:i A" }}</dd>{% endif %}
     <dt class="col-4">Submitted</dt><dd class="col-8">{{ r.created_at|date:"M d, Y h:i A" }}</dd>
   </dl></div>
