@@ -1,5 +1,9 @@
 :root{--navy:#123B70;--blue:#2864A5;--bg:#F3F6FC;--radius:14px}
-body{background:var(--bg);font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;color:#17233a}
+:root{--bs-body-font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{background:var(--bg);font-family:var(--bs-body-font-family);color:#17233a;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-feature-settings:'cv11','ss01'}
+h1,h2,h3,h4,h5,h6,.h1,.h2,.h3,.h4,.h5,.h6{font-family:var(--bs-body-font-family);letter-spacing:-.015em}
+button,input,select,textarea{font-family:inherit}
+table td,table th,.badge,.stat-num{font-variant-numeric:tabular-nums}
 a{color:var(--blue)} .text-navy{color:var(--navy)} .tiny{font-size:.72rem}
 
 /* top bar */
@@ -127,3 +131,13 @@ a{color:var(--blue)} .text-navy{color:var(--navy)} .tiny{font-size:.72rem}
 .room-legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.7rem;color:#5f6672}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.3rem}
 .dot-available{background:#22c55e}.dot-occupied{background:#ef4444}.dot-maintenance{background:#f59e0b}
+/* Browse rooms: building title + one horizontally scrollable row of room cards */
+.building-head{margin:.5rem 0 .6rem}
+.building-head h2{font-size:2rem;font-weight:600;color:#111827;margin:0;letter-spacing:-.01em}
+.room-scroll{--gap:1.1rem;--per-row:1;display:flex;flex-wrap:nowrap;gap:var(--gap);overflow-x:auto;padding:.25rem .25rem 1rem;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.room-scroll .room-col{flex:0 0 calc((100% - var(--gap)*(var(--per-row) - 1))/var(--per-row));min-width:230px;scroll-snap-align:start}
+@media(min-width:576px){.room-scroll{--per-row:2}}
+@media(min-width:992px){.room-scroll{--per-row:3}}
+@media(min-width:1200px){.room-scroll{--per-row:4}}
+.room-scroll::-webkit-scrollbar{height:8px}
+.room-scroll::-webkit-scrollbar-thumb{background:rgba(18,59,112,.3);border-radius:8px}

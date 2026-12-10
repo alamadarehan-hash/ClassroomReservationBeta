@@ -13,9 +13,12 @@
   <div class="col-md-5 d-flex flex-wrap gap-2 small">{% for fac in facilities %}<label class="form-check-label"><input type="checkbox" class="form-check-input" name="facility" value="{{ fac.pk }}" {% if fac.pk in selected %}checked{% endif %}> {{ fac.name }}</label>{% endfor %}</div>
   <div class="col-12 text-end"><a href="{% url 'classrooms:browse' %}" class="btn btn-light btn-sm">Reset</a> <button class="btn btn-navy btn-sm">Apply filters</button></div>
 </div></form>
-<div class="row g-3 row-cols-1 row-cols-sm-2 row-cols-xl-4">
-{% for room in page %}
-  <div class="col"><div class="room-card">
+{% for g in groups %}
+<section class="mb-4">
+  <div class="building-head"><h2>{{ g.building.name }}</h2></div>
+  <div class="room-scroll">
+  {% for room in g.rooms %}
+  <div class="room-col"><div class="room-card">
     {% include 'partials/room_thumb.html' with room=room cls='room-img' %}
     <div class="body text-center">
       <h2 class="h6 fw-bold mb-0">Room {{ room.room_number }}</h2><div class="tiny text-muted">{{ room.building }} · {{ room.get_room_type_display }}</div>
@@ -36,7 +39,10 @@
       </div>
       <a href="{% url 'reservations:reserve' %}?room={{ room.pk }}" class="btn btn-navy btn-sm mt-auto align-self-center px-4">Reserve now</a>
     </div></div></div>
-{% empty %}<div class="col-12"><div class="card-x text-center text-muted py-5"><i class="bi bi-search fs-1"></i><p class="mb-0">No rooms match your filters.</p></div></div>
+  {% endfor %}
+  </div>
+</section>
+{% empty %}<div class="card-x text-center text-muted py-5"><i class="bi bi-search fs-1"></i><p class="mb-0">No rooms match your filters.</p></div>
 {% endfor %}
-</div>{% include 'partials/pagination.html' %}
+{% include 'partials/pagination.html' %}
 {% endblock %}

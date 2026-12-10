@@ -1,49 +1,241 @@
+
 {% extends 'base.html' %}
+
 {% block title %}{{ b.name }}{% endblock %}
+
 {% block content %}
-<a href="{% url 'classrooms:buildings' %}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> All buildings</a>
+
+<a href="{% url 'classrooms:buildings' %}" class="small text-decoration-none">
+    <i class="bi bi-arrow-left"></i> All buildings
+</a>
+
 <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
-  <div><h1 class="page-title mt-1">{{ b.name }}</h1><p class="page-sub">Rename this building and manage its classrooms.</p></div>
-  <button type="button" class="btn btn-outline-danger btn-sm btn-pill px-3 mt-2" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'classrooms:building_delete' b.pk %}"
-    data-title="Delete building" data-message="Delete {{ b.name }}{% if rooms %} and its {{ rooms|length }} room{{ rooms|length|pluralize }}{% endif %}? Buildings whose rooms have reservation history cannot be deleted." data-ok="Delete"><i class="bi bi-trash"></i> Delete building</button>
+    <div>
+        <h1 class="page-title mt-1">{{ b.name }}</h1>
+        <p class="page-sub">Rename this building and manage its classrooms.</p>
+    </div>
+
+    <button type="button"
+        class="btn btn-outline-danger btn-sm btn-pill px-3 mt-2"
+        data-bs-toggle="modal"
+        data-bs-target="#confirmModal"
+        data-action="{% url 'classrooms:building_delete' b.pk %}"
+        data-title="Delete building"
+        data-message="Delete {{ b.name }}{% if rooms %} and its {{ rooms|length }} room{{ rooms|length|pluralize }}{% endif %}? Buildings whose rooms have reservation history cannot be deleted."
+        data-ok="Delete">
+
+        <i class="bi bi-trash"></i> Delete building
+    </button>
 </div>
+
 <div class="row g-3">
-  <div class="col-lg-4">
-    <div class="card-x mb-3">
-      <h2 class="h6 fw-bold">Building name</h2>
-      <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="rename">
-        {% include 'partials/form_errors.html' with form=name_form %}
-        {{ name_form.name }}{% for e in name_form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-        <button class="btn btn-navy btn-sm mt-2">Save name</button>
-      </form>
-    </div>
-    <div class="card-x">
-      <h2 class="h6 fw-bold">Add a room</h2>
-      <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="add_room">
-        {% include 'partials/form_errors.html' with form=room_form %}
-        <div class="row g-2">
-          {% include 'partials/field.html' with field=room_form.room_number cls='col-6' %}
-          {% include 'partials/field.html' with field=room_form.capacity cls='col-6' %}
-          {% include 'partials/field.html' with field=room_form.room_type %}
-          {% include 'partials/field.html' with field=room_form.status %}
+
+    <!-- LEFT COLUMN -->
+    <div class="col-lg-4">
+
+        <!-- BUILDING NAME FORM -->
+        <div class="card-x mb-3">
+            <h2 class="h6 fw-bold">Building name</h2>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="rename">
+
+                {% include 'partials/form_errors.html' with form=name_form %}
+
+                {{ name_form.name }}
+
+                {% for e in name_form.name.errors %}
+                    <div class="text-danger small mt-1">{{ e }}</div>
+                {% endfor %}
+
+                <button type="submit" class="btn btn-navy btn-sm mt-2">
+                    Save name
+                </button>
+            </form>
         </div>
-        <button class="btn btn-navy btn-sm mt-3"><i class="bi bi-plus-lg"></i> Add room</button>
-        <div class="form-text">Need facilities or an image? Add the room, then use Edit.</div>
-      </form>
+
+        <!-- ADD / EDIT ROOM FORM -->
+        <div class="card-x" id="room-form">
+
+            <h2 class="h6 fw-bold">
+                {% if editing %}
+                    Edit Room {{ editing.room_number }}
+                {% else %}
+                    Add a room
+                {% endif %}
+            </h2>
+
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+
+                <input type="hidden" name="action" value="save_room">
+
+                {% if editing %}
+                    <input type="hidden" name="room_id" value="{{ editing.pk }}">
+                {% endif %}
+
+                {% include 'partials/form_errors.html' with form=room_form %}
+
+                <div class="row g-2">
+
+                    {% include 'partials/field.html' with field=room_form.room_number cls='col-6' %}
+
+                    {% include 'partials/field.html' with field=room_form.capacity cls='col-6' %}
+
+                    {% include 'partials/field.html' with field=room_form.room_type %}
+
+                    {% include 'partials/field.html' with field=room_form.status %}
+
+                    {% include 'partials/field.html' with field=room_form.room_image %}
+
+                    {% include 'partials/field.html' with field=room_form.description %}
+
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">Facilities</label>
+
+                        <div class="d-flex flex-wrap gap-3">
+                            {% for cb in room_form.facilities %}
+                                <label class="form-check-label">
+                                    {{ cb.tag }} {{ cb.choice_label }}
+                                </label>
+                            {% endfor %}
+                        </div>
+
+                        {{ room_form.facilities.errors }}
+                    </div>
+
+                </div>
+
+                {% if editing %}
+
+                    <div class="d-flex gap-2 mt-3">
+
+                        <button type="submit" class="btn btn-navy btn-sm">
+                            <i class="bi bi-check-lg"></i> Save changes
+                        </button>
+
+                        <a href="{% url 'classrooms:building' b.pk %}"
+                            class="btn btn-light btn-sm">
+                            Cancel
+                        </a>
+
+                    </div>
+
+                {% else %}
+
+                    <button type="submit" class="btn btn-navy btn-sm mt-3">
+                        <i class="bi bi-plus-lg"></i> Add room
+                    </button>
+
+                {% endif %}
+
+            </form>
+        </div>
+
     </div>
-  </div>
-  <div class="col-lg-8"><div class="card-x">
-    <h2 class="h6 fw-bold">{{ b.name }} - Classrooms</h2>
-    <div class="table-responsive"><table class="table app-table align-middle">
-      <thead><tr><th>Room</th><th>Type</th><th>Capacity</th><th>Right now</th><th>Action</th></tr></thead>
-      <tbody>{% for r, state in rooms %}<tr>
-        <td class="fw-semibold">Room {{ r.room_number }}</td><td>{{ r.get_room_type_display }}</td><td>{{ r.capacity }}</td>
-        <td><span class="status status-{% if state == 'available' %}available{% elif state == 'maintenance' %}maintenance{% else %}rejected{% endif %}">{% if state == 'maintenance' %}Under maintenance{% else %}{{ state|capfirst }}{% endif %}</span></td>
-        <td class="text-nowrap"><a href="{% url 'classrooms:edit' r.pk %}" class="btn btn-navy btn-sm">Edit</a>
-          <button class="btn btn-outline-danger btn-sm btn-pill" data-bs-toggle="modal" data-bs-target="#confirmModal" data-action="{% url 'classrooms:delete' r.pk %}"
-            data-title="Delete room" data-message="Delete Room {{ r.room_number }} from {{ b.name }}? Rooms with reservation history cannot be deleted." data-ok="Delete">Delete</button></td>
-      </tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No rooms in this building yet.</td></tr>{% endfor %}</tbody>
-    </table></div>
-  </div></div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="col-lg-8">
+
+        <div class="card-x">
+
+            <h2 class="h6 fw-bold">{{ b.name }} - Classrooms</h2>
+
+            <div class="table-responsive">
+
+                <table class="table app-table align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Room</th>
+                            <th>Type</th>
+                            <th>Capacity</th>
+                            <th>Right now</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for r, state in rooms %}
+
+                        <tr
+                            class="room-row{% if editing and editing.pk == r.pk %} table-active{% endif %}"
+                            style="cursor: pointer;"
+                            title="Click to edit this room"
+
+                            data-edit-url="{% url 'classrooms:building' b.pk %}?edit={{ r.pk }}#room-form"
+
+                            onclick="if (!event.target.closest('button, a')) {
+                                window.location.href = this.dataset.editUrl;
+                            }"
+                        >
+
+                            <td class="fw-semibold">
+                                Room {{ r.room_number }}
+                            </td>
+
+                            <td>
+                                {{ r.get_room_type_display }}
+                            </td>
+
+                            <td>
+                                {{ r.capacity }}
+                            </td>
+
+                            <td>
+                                <span class="status status-{% if state == 'available' %}available{% elif state == 'maintenance' %}maintenance{% else %}rejected{% endif %}">
+
+                                    {% if state == 'maintenance' %}
+                                        Under maintenance
+                                    {% else %}
+                                        {{ state|capfirst }}
+                                    {% endif %}
+
+                                </span>
+                            </td>
+
+                            <td class="text-nowrap">
+
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-danger btn-sm btn-pill"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#confirmModal"
+                                    data-action="{% url 'classrooms:delete' r.pk %}"
+                                    data-title="Delete room"
+                                    data-message="Delete Room {{ r.room_number }} from {{ b.name }}? Rooms with reservation history cannot be deleted."
+                                    data-ok="Delete">
+
+                                    Delete
+
+                                </button>
+
+                            </td>
+
+                        </tr>
+
+                        {% empty %}
+
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                No rooms in this building yet.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
 </div>
+
 {% endblock %}

@@ -43,10 +43,17 @@ def browse(request):
             reservation_date=day, status__in=['pending', 'approved'], checked_out_at__isnull=True,
             start_time__lt=end, end_time__gt=start).values('classroom')
         qs = qs.exclude(pk__in=busy)
-    page, qs_str = paginate(request, qs.distinct(), 8)
-    _attach_schedule(page)
+    # Rooms are grouped by building: one labelled, horizontally scrollable row per building.
+    # Pagination is by building so a building's row is never split across pages.
+    rooms = qs.distinct()
+    bqs = Building.objects.filter(pk__in=rooms.values('building')).order_by('name')
+    page, qs_str = paginate(request, bqs, 3)
+    page_buildings = list(page.object_list)
+    page_rooms = list(rooms.filter(building__in=page_buildings).select_related('building').order_by('room_number'))
+    _attach_schedule(page_rooms)
+    groups = [{'building': b, 'rooms': [r for r in page_rooms if r.building_id == b.pk]} for b in page_buildings]
     return render(request, 'member/browse_rooms.html', {
-        'page': page, 'qs': qs_str, 'f': g,
+        'page': page, 'groups': groups, 'qs': qs_str, 'f': g,
         'buildings': Building.objects.values_list('name', flat=True),
         'types': [(v, l) for v, l in Classroom.RoomType.choices if not allowed or v in allowed],
         'facilities': Facility.objects.all(), 'selected': selected})
@@ -210,7 +217,11 @@ def buildings(request):
 @admin_required
 def building_detail(request, pk):
     b = get_object_or_404(Building, pk=pk)
-    name_form, room_form_ = BuildingForm(instance=b), BuildingRoomForm(building=b)
+    name_form = BuildingForm(instance=b)
+    # Clicking a room in the list opens it in the form on the left (?edit=<room id>) so it can be edited there.
+    edit_id = request.POST.get('room_id') if request.method == 'POST' else request.GET.get('edit')
+    editing = b.rooms.filter(pk=edit_id).first() if str(edit_id or '').isdigit() else None
+    room_form_ = BuildingRoomForm(building=b, instance=editing)
     if request.method == 'POST':
         if request.POST.get('action') == 'rename':
             name_form = BuildingForm(request.POST, instance=b)
@@ -221,15 +232,15 @@ def building_detail(request, pk):
                 messages.success(request, f'Building renamed to {b.name}.')
                 return redirect('classrooms:building', pk=b.pk)
         else:
-            room_form_ = BuildingRoomForm(request.POST, building=b)
+            room_form_ = BuildingRoomForm(request.POST, request.FILES, building=b, instance=editing)
             if room_form_.is_valid():
                 room = room_form_.save()
-                log_activity(request.user, 'room_saved', f'Added {room}')
-                messages.success(request, f'{room} added.')
+                log_activity(request.user, 'room_saved', f'{"Updated" if editing else "Added"} {room}')
+                messages.success(request, f'{room} {"updated" if editing else "added"}.')
                 return redirect('classrooms:building', pk=b.pk)
     rooms = b.rooms.prefetch_related('facilities').order_by('room_number')
     return render(request, 'admin_portal/building_detail.html', {
-        'b': b, 'rooms': room_states(rooms), 'name_form': name_form, 'room_form': room_form_})
+        'b': b, 'rooms': room_states(rooms), 'name_form': name_form, 'room_form': room_form_, 'editing': editing})
 
 @admin_required
 @require_POST

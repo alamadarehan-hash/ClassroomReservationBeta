@@ -215,6 +215,6 @@ class OwnershipAndDashboardTests(Base):
         self.make(status='approved')
         self.client.force_login(self.student)
         r = self.client.get(reverse('classrooms:browse'))
-        self.assertEqual([x.room_number for x in r.context['page']], ['101'])
+        self.assertEqual([x.room_number for g in r.context['groups'] for x in g['rooms']], ['101'])
         r = self.client.get(reverse('classrooms:browse'), {'date': self.day.isoformat(), 'from': '09:00', 'to': '10:00'})
         self.assertEqual(len(r.context['page']), 0)
