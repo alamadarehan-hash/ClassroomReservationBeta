@@ -1,20 +1,30 @@
 from datetime import datetime, timedelta
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from classrooms.models import Classroom, can_reserve_room
 from notifications.models import Notification as N
 from notifications.services import log_activity, notify, notify_admins
 from .models import (CHECKOUT_WARNING_MINUTES, MIN_DURATION_MINUTES, NO_SHOW_MINUTES, NO_SHOW_REASON,
-                     Reservation, min_participants_for)
+                     Reservation, max_active_for, min_participants_for)
+
 S = Reservation.Status
 
 
 def describe(r):
     return f'Room {r.classroom.room_number} ({r.classroom.building}) on {r.reservation_date:%b %d, %Y}, {r.start_time:%I:%M %p}–{r.end_time:%I:%M %p}'
+
+
+def active_reservations(user):
+    """Pending or approved reservations that have not finished yet (not ended, not exited)."""
+    now = timezone.localtime()
+    return Reservation.objects.filter(user=user, status__in=[S.PENDING, S.APPROVED], checked_out_at__isnull=True).filter(
+        Q(reservation_date__gt=now.date()) | Q(reservation_date=now.date(), end_time__gt=now.time()))
 
 
 def validate_slot(*, classroom, date, start, end, participants, exclude_pk=None,
@@ -27,6 +37,14 @@ def validate_slot(*, classroom, date, start, end, participants, exclude_pk=None,
         errors['end_time'] = 'End time must be later than the start time.'
     elif datetime.combine(date, end) - datetime.combine(date, start) < timedelta(minutes=MIN_DURATION_MINUTES):
         errors['end_time'] = f'The minimum reservation time is {MIN_DURATION_MINUTES} minutes.'
+    limit = max_active_for(user) if user is not None else None
+    if limit is not None:
+        have = active_reservations(user).count()
+        if have >= limit:
+            who = 'Students' if user.role == 'student' else 'Faculty & Staff'
+            errors['__all__'] = (f'You already have {have} active reservation{"s" if have != 1 else ""}. {who} can only reserve '
+                                 f'{limit} room{"s" if limit != 1 else ""} at a time. Cancel or finish your current '
+                                 f'reservation first.')
     if user is not None and participants < min_participants_for(user):
         errors['participants'] = f'Students must reserve for at least {min_participants_for(user)} participants.'
     elif participants > classroom.capacity:
@@ -44,8 +62,8 @@ def validate_slot(*, classroom, date, start, end, participants, exclude_pk=None,
             clash = clash.exclude(pk=exclude_pk)
         c = clash.first()
         if c:
-            errors['__all__'] = (f'Room {classroom.room_number} is already booked from {c.start_time:%I:%M %p} '
-                                 f'to {c.end_time:%I:%M %p} on that date. Please choose another time or room.')
+            errors.setdefault('__all__', f'Room {classroom.room_number} is already booked from {c.start_time:%I:%M %p} '
+                                         f'to {c.end_time:%I:%M %p} on that date. Please choose another time or room.')
     if errors:
         raise ValidationError(errors)
 
@@ -53,6 +71,7 @@ def validate_slot(*, classroom, date, start, end, participants, exclude_pk=None,
 def create_reservation(form, user):
     d = form.cleaned_data
     with transaction.atomic():
+        get_user_model().objects.select_for_update().get(pk=user.pk)                 # serialize one person's bookings
         classroom = Classroom.objects.select_for_update().get(pk=d['classroom'].pk)   # serialize bookings per room
         validate_slot(classroom=classroom, date=d['reservation_date'], start=d['start_time'],
                       end=d['end_time'], participants=d['participants'], user=user)   # re-check inside the lock

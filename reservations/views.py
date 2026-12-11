@@ -22,11 +22,13 @@ from notifications.services import log_activity, notify
 from . import services
 from .emails import send_approval_email
 from .forms import AdminReservationForm, ReservationForm
-from .models import CHECKIN_EARLY_MINUTES, REJECTION_REASONS, Reservation
+from .models import CHECKIN_EARLY_MINUTES, REJECTION_REASONS, Reservation, max_active_for
 from .receipts import (build_receipt_pdf, check_receipt, qr_png_bytes, qr_svg_uri, read_token, receipt_filename,
                        receipt_number, verify_token)
 
 S = Reservation.Status
+
+
 
 
 def filter_reservations(request, qs):
@@ -74,8 +76,9 @@ def reserve(request):
         except ValidationError as e:
             form.add_error(None, e)
     labels = [l for v, l in Classroom.RoomType.choices if allowed and v in allowed]
-    return render(request, 'member/reserve.html', {'form': form, 'instant': instant, 'allowed_labels': labels,
-                                                   'min_participants': form.min_participants})
+    return render(request, 'member/reserve.html', {
+        'form': form, 'instant': instant, 'allowed_labels': labels, 'min_participants': form.min_participants,
+        'max_active': max_active_for(request.user), 'active_count': services.active_reservations(request.user).count()})
 
 @member_required
 def my_reservations(request):

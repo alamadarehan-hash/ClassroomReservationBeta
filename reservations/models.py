@@ -29,6 +29,10 @@ PURPOSES = [                       # the "Purpose of reservation" dropdown
     'Other (see additional notes)',
 ]
 
+MAX_ACTIVE_RESERVATIONS = {'student': 1, 'faculty': 2}    # rooms a person may hold at the same time (admins: no limit)
+
+def max_active_for(user):
+    return MAX_ACTIVE_RESERVATIONS.get(getattr(user, 'role', None))
 
 def min_participants_for(user):
     return STUDENT_MIN_PARTICIPANTS if getattr(user, 'role', None) == 'student' else 1
