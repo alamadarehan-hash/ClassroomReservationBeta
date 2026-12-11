@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from classrooms.models import Classroom
+from classrooms.models import Building, Classroom
 from notifications.models import Notification
 from reservations.models import Reservation
 
@@ -19,12 +19,13 @@ class Base(TestCase):
         self.student2 = User.objects.create_user('stud2', 's2@x.com', PW, role='student')
         self.faculty = User.objects.create_user('fac', 'f@x.com', PW, role='faculty')
         self.admin = User.objects.create_user('adm', 'a@x.com', PW, role='admin')
-        self.room = Classroom.objects.create(room_number='101', building='Main', capacity=30)
+        self.building = Building.objects.create(name='Main')
+        self.room = Classroom.objects.create(room_number='101', building=self.building, capacity=30)
         self.day = timezone.localdate() + timedelta(days=3)
 
     def data(self, **kw):
         d = {'classroom': self.room.pk, 'reservation_date': self.day.isoformat(), 'start_time': '09:00',
-             'end_time': '10:00', 'purpose': 'Study group', 'participants': 10, 'additional_notes': ''}
+             'end_time': '10:00', 'purpose': 'Group Study', 'participants': 10, 'additional_notes': ''}
         d.update(kw)
         return d
 
@@ -40,9 +41,9 @@ class AuthTests(Base):
             r = self.client.post(reverse('login'), {'username': user.username, 'password': PW})
             self.assertRedirects(r, reverse('dashboard:home'), fetch_redirect_response=False)
             self.assertRedirects(self.client.get(reverse('dashboard:home')), reverse(target), fetch_redirect_response=False)
-        
-        def test_member_cannot_change_locked_profile_fields(self):
-            self.student.department = 'BSIT'
+
+    def test_member_cannot_change_locked_profile_fields(self):
+        self.student.department = 'BSIT'
         self.student.save()
         self.client.force_login(self.student)
         self.client.post(reverse('profile'), {
@@ -159,9 +160,9 @@ class AdminWorkflowTests(Base):
         self.client.force_login(self.admin)
         self.client.post(reverse('reservations:reject', args=[r.pk]), {'reason': ''})
         r.refresh_from_db(); self.assertEqual(r.status, 'pending')
-        self.client.post(reverse('reservations:reject', args=[r.pk]), {'reason': 'Room reserved for exams'})
+        self.client.post(reverse('reservations:reject', args=[r.pk]), {'reason': 'Room is already reserved for another activity'})
         r.refresh_from_db()
-        self.assertEqual((r.status, r.rejection_reason), ('rejected', 'Room reserved for exams'))
+        self.assertEqual((r.status, r.rejection_reason), ('rejected', 'Room is already reserved for another activity'))
         self.assertTrue(Notification.objects.filter(user=self.student, notification_type='rejected').exists())
 
     def test_room_with_history_cannot_be_deleted(self):
@@ -172,10 +173,11 @@ class AdminWorkflowTests(Base):
 
     def test_admin_can_add_edit_delete_room(self):
         self.client.force_login(self.admin)
-        self.client.post(reverse('classrooms:add'), {'room_number': '202', 'building': 'Annex', 'room_type': 'lecture',
+        annex = Building.objects.create(name='Annex')
+        self.client.post(reverse('classrooms:add'), {'room_number': '202', 'building': annex.pk, 'room_type': 'lecture',
                                                      'capacity': 40, 'status': 'available', 'description': ''})
         room = Classroom.objects.get(room_number='202')
-        self.client.post(reverse('classrooms:edit', args=[room.pk]), {'room_number': '202', 'building': 'Annex',
+        self.client.post(reverse('classrooms:edit', args=[room.pk]), {'room_number': '202', 'building': annex.pk,
                          'room_type': 'lecture', 'capacity': 55, 'status': 'available', 'description': ''})
         room.refresh_from_db(); self.assertEqual(room.capacity, 55)
         self.client.post(reverse('classrooms:delete', args=[room.pk]))
@@ -211,7 +213,7 @@ class OwnershipAndDashboardTests(Base):
         self.assertEqual((ctx['total'], ctx['upcoming_count'], ctx['cancelled']), (2, 1, 1))
 
     def test_browse_hides_unavailable_and_filters_busy(self):
-        Classroom.objects.create(room_number='999', building='Main', capacity=10, status='unavailable')
+        Classroom.objects.create(room_number='999', building=self.building, capacity=10, status='unavailable')
         self.make(status='approved')
         self.client.force_login(self.student)
         r = self.client.get(reverse('classrooms:browse'))

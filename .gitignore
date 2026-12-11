@@ -1,0 +1,15 @@
+﻿# environment / secrets
+.env
+*.pem
+*.key
+
+# python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# local data
+db.sqlite3
+db_backup_*.sqlite3
+media/

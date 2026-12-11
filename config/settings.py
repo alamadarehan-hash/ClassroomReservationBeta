@@ -14,6 +14,25 @@ import os
 from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
+def _load_env_file(path):
+    """Read KEY=VALUE lines from a local .env file (never committed) into os.environ."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if line and not line.startswith('#') and '=' in line:
+            key, _, value = line.partition('=')
+            os.environ.setdefault(key.strip(), value.strip().strip('"\''))
+
+
+_load_env_file(BASE_DIR / '.env')
+
+
+def _env_list(name, default=''):
+    return [v.strip() for v in os.environ.get(name, default).split(',') if v.strip()]
+
+
 INSTALLED_APPS = [
     'daphne',
     'channels',
@@ -27,6 +46,7 @@ INSTALLED_APPS = [
 
     # Your existing applications
     'accounts',
+    'dashboard',
     'classrooms',
     'reservations',
     'notifications',
@@ -78,9 +98,44 @@ SESSION_COOKIE_HTTPONLY = True
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'   # reset links print in terminal; use SMTP in production
 DEFAULT_FROM_EMAIL = 'noreply@school.edu'
 
-SECRET_KEY = 'django-insecure-change-this-in-production'
-DEBUG = True
-ALLOWED_HOSTS = []
+
+# --- Security and Environment Configuration ---
+
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
+
+if not SECRET_KEY:
+    if not DEBUG:
+        raise RuntimeError(
+            'Set the DJANGO_SECRET_KEY environment variable when DEBUG is off.'
+        )
+    SECRET_KEY = 'django-insecure-dev-only-key'
+
+# Allowed hosts
+ALLOWED_HOSTS = _env_list(
+    'DJANGO_ALLOWED_HOSTS',
+    'localhost,127.0.0.1,192.168.1.101'
+)
+
+# Trusted HTTPS origins
+CSRF_TRUSTED_ORIGINS = _env_list(
+    'DJANGO_CSRF_TRUSTED_ORIGINS',
+    'https://localhost:8000,https://127.0.0.1:8000,https://192.168.1.101:8000'
+)
+
+# --- HTTPS ---
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+    SECURE_HSTS_SECONDS = int(
+        os.environ.get('DJANGO_HSTS_SECONDS', '3600')
+    )
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -106,15 +161,21 @@ LANGUAGE_CODE = 'en-us'
 USE_I18N = True
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-if not DEBUG:   # DEBUG already exists in the generated settings
+# --- HTTPS ---------------------------------------------------------------------------------------
+# Only when DEBUG is off (production). Local HTTPS testing works with DEBUG on too.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')   # nginx / platform proxy must send this header
+    SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_SSL_REDIRECT = True
+    # Start small, raise to 31536000 (1 year) once you are sure HTTPS works everywhere.
+    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 
 # --- Email ---------------------------------------------------------------------------------------
-EMAIL_HOST_USER = 'alamadarehan@gmail.com'        # the Gmail that SENDS the emails
-EMAIL_HOST_PASSWORD = 'tqsyhwcjehdyccyw'
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')            # the Gmail that SENDS the emails
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')    # a Gmail *app password*, never the real one
 
 if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
