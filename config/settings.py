@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     'reservations',
     'notifications',
 ]
+
 ASGI_APPLICATION = "config.asgi.application"
 AUTH_USER_MODEL = 'accounts.User'          # MUST be set before the first migrate
 AUTHENTICATION_BACKENDS = ['accounts.backends.EmailOrUsernameBackend']
