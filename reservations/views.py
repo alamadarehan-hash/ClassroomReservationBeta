@@ -74,8 +74,8 @@ def reserve(request):
         except ValidationError as e:
             form.add_error(None, e)
     labels = [l for v, l in Classroom.RoomType.choices if allowed and v in allowed]
-    return render(request, 'member/reserve.html', {'form': form, 'instant': instant, 'allowed_labels': labels})
-
+    return render(request, 'member/reserve.html', {'form': form, 'instant': instant, 'allowed_labels': labels,
+                                                   'min_participants': form.min_participants})
 
 @member_required
 def my_reservations(request):

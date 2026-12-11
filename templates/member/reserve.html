@@ -3,10 +3,10 @@
 {% block title %}Reserve{% endblock %}
 {% block content %}
 <h1 class="page-title">Reservation Request</h1><p class="page-sub">Book an available classroom for your activity.{% if instant %} As Faculty &amp; Staff, your reservation is confirmed instantly, with no admin approval needed.{% endif %}</p>
-{% if allowed_labels %}<div class="alert alert-info small py-2">Students can reserve: {{ allowed_labels|join:", " }}.</div>{% endif %}
+{% if allowed_labels %}<div class="alert alert-info small py-2">Students can reserve: {{ allowed_labels|join:", " }}. A student reservation needs at least {{ min_participants }} participants.</div>{% endif %}
 <div class="row g-3">
   <div class="col-lg-7"><div class="card-x">
-    <form method="post" id="reserveForm" novalidate data-check-url="{% url 'reservations:check' %}" data-info-url="{% url 'classrooms:info' 0 %}" data-rooms-url="{% url 'classrooms:building_rooms' 0 %}">
+      <form method="post" id="reserveForm" novalidate data-check-url="{% url 'reservations:check' %}" data-info-url="{% url 'classrooms:info' 0 %}" data-rooms-url="{% url 'classrooms:building_rooms' 0 %}" data-min-participants="{{ min_participants }}">
       {% csrf_token %}{% include 'partials/form_errors.html' %}
       <div class="row g-3">
         {% include 'partials/field.html' with field=form.building %}
@@ -54,6 +54,10 @@
   // Quick checks in the browser (the server repeats them, so they cannot be skipped)
   function localProblem() {
     const d = el('reservation_date').value, s = el('start_time').value, e = el('end_time').value;
+    const n = Number(el('participants').value);
+    const minPeople = Number(f.dataset.minParticipants || 1);
+    if (el('participants').value !== '' && n < minPeople)
+      return minPeople > 1 ? `Students must reserve for at least ${minPeople} participants.` : 'Enter at least 1 participant.';
     if (!d || !s) return '';
     const now = new Date(), p = n => String(n).padStart(2, '0');
     const today = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;

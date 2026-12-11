@@ -14,6 +14,25 @@ NO_SHOW_MINUTES = 10               # not arrived this long after the start time 
 NO_SHOW_REASON = 'No-show: did not arrive within 10 minutes of the start time'
 CHECKOUT_WARNING_MINUTES = 20      # "almost time to exit" warning is sent this long before the end time
 
+STUDENT_MIN_PARTICIPANTS = 5       # students must reserve for at least this many people (faculty: no minimum)
+
+PURPOSES = [                       # the "Purpose of reservation" dropdown
+    'Class / Lecture',
+    'Group Study',
+    'Review Session',
+    'Project Meeting',
+    'Thesis / Capstone Consultation',
+    'Presentation / Rehearsal',
+    'Seminar / Workshop',
+    'Organization Meeting / Activity',
+    'Exam / Quiz',
+    'Other (see additional notes)',
+]
+
+
+def min_participants_for(user):
+    return STUDENT_MIN_PARTICIPANTS if getattr(user, 'role', None) == 'student' else 1
+
 REJECTION_REASONS = [
     'Room is already reserved for another activity',
     'Room is under maintenance or unavailable',

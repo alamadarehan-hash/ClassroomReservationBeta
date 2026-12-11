@@ -8,8 +8,8 @@ from django.utils import timezone
 from classrooms.models import Classroom, can_reserve_room
 from notifications.models import Notification as N
 from notifications.services import log_activity, notify, notify_admins
-from .models import CHECKOUT_WARNING_MINUTES, MIN_DURATION_MINUTES, NO_SHOW_MINUTES, NO_SHOW_REASON, Reservation
-
+from .models import (CHECKOUT_WARNING_MINUTES, MIN_DURATION_MINUTES, NO_SHOW_MINUTES, NO_SHOW_REASON,
+                     Reservation, min_participants_for)
 S = Reservation.Status
 
 
@@ -27,7 +27,9 @@ def validate_slot(*, classroom, date, start, end, participants, exclude_pk=None,
         errors['end_time'] = 'End time must be later than the start time.'
     elif datetime.combine(date, end) - datetime.combine(date, start) < timedelta(minutes=MIN_DURATION_MINUTES):
         errors['end_time'] = f'The minimum reservation time is {MIN_DURATION_MINUTES} minutes.'
-    if participants > classroom.capacity:
+    if user is not None and participants < min_participants_for(user):
+        errors['participants'] = f'Students must reserve for at least {min_participants_for(user)} participants.'
+    elif participants > classroom.capacity:
         errors['participants'] = f'This room holds a maximum of {classroom.capacity} people.'
     if user is not None and not can_reserve_room(user, classroom):
         errors['classroom'] = ('Students can only reserve lecture, studio, discussion and conference rooms. '

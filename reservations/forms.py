@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from accounts.forms import BootstrapMixin
 from classrooms.models import Building, Classroom
-from .models import REJECTION_REASONS, Reservation
+from .models import PURPOSES, REJECTION_REASONS, Reservation, min_participants_for
 from .services import S, validate_slot
 
 DATE = forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')
@@ -21,6 +21,8 @@ def _widgets():
 class ReservationForm(BootstrapMixin, forms.ModelForm):
     # Step 1 of the picker: only used to show that building's rooms; the room itself is `classroom`.
     building = forms.ModelChoiceField(queryset=Building.objects.none(), required=False, empty_label='— Select an option —')
+    purpose = forms.ChoiceField(label='Purpose of reservation',
+                                choices=[('', '— Select a purpose —')] + [(p, p) for p in PURPOSES])
 
     class Meta:
         model = Reservation
@@ -36,6 +38,10 @@ class ReservationForm(BootstrapMixin, forms.ModelForm):
         self.fields['classroom'].queryset = Classroom.objects.filter(status=Classroom.Status.AVAILABLE)
         self.fields['classroom'].label_from_instance = lambda r: f'Room {r.room_number} – {r.building} (cap. {r.capacity})'
         self.fields['reservation_date'].widget.attrs['min'] = timezone.localdate().isoformat()
+        self.min_participants = min_participants_for(user)
+        self.fields['participants'].widget.attrs['min'] = self.min_participants      # students: at least 5
+        if self.min_participants > 1:
+            self.fields['participants'].help_text = f'Students must reserve for at least {self.min_participants} people.'
 
     def clean(self):
         c = super().clean()

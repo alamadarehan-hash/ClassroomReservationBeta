@@ -63,6 +63,12 @@ class PasswordChange(SuccessMessageMixin, auth_views.PasswordChangeView):
     success_url = reverse_lazy('profile')
     success_message = 'Your password was changed.'
 
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_admin_role:   # admins use the terminal instead
+            messages.info(request, 'Administrator passwords are changed from the server terminal, not on the website.')
+            return redirect('profile')
+        return super().dispatch(request, *args, **kwargs)
+
 
 @login_required
 def profile(request):

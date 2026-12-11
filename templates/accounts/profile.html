@@ -10,7 +10,8 @@
     <div class="d-flex justify-content-center gap-2 mb-3"><span class="status status-completed">{{ request.user.get_role_display }}</span>
       <span class="status {% if request.user.is_active %}status-active">Active{% else %}status-inactive">Inactive{% endif %}</span></div>
         <div class="small mb-3">{% if request.user.email_verified %}<span class="text-success"><i class="bi bi-patch-check-fill"></i> Email verified</span>{% else %}<span class="text-danger"><i class="bi bi-exclamation-circle"></i> Email not verified</span>{% endif %}</div>
-    <a href="{% url 'password_change' %}" class="btn btn-navy btn-sm"><i class="bi bi-key me-1"></i>Change Password</a>
+        {% if request.user.is_admin_role %}<p class="small text-muted mb-0"><i class="bi bi-terminal me-1"></i>Administrator passwords are changed from the server terminal.</p>
+    {% else %}<a href="{% url 'password_change' %}" class="btn btn-navy btn-sm"><i class="bi bi-key me-1"></i>Change Password</a>{% endif %}
   </div></div>
   <div class="col-lg-8"><div class="card-x">
     <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}{% include 'partials/form_errors.html' %}
